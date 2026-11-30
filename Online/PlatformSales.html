@@ -1,0 +1,2203 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<link rel="icon" href="data:,">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>平台銷售記錄 · Hape HK</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="../db.js"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  .ptab { padding: 12px 18px; font-size: 13px; font-weight: 600; color: #6b7280;
+    border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; transition: all .15s; }
+  .ptab:hover { color: #374151; }
+  .ptab.active { color: var(--tc); border-bottom-color: var(--tc); }
+  .pbtn { padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all .15s; }
+  .pbtn.active { background: #2563eb; color: #fff; }
+  .pbtn:not(.active) { background: #f3f4f6; color: #374151; }
+  .pbtn:not(.active):hover { background: #e5e7eb; }
+  .plat-card { cursor: pointer; transition: box-shadow .15s, transform .1s; }
+  .plat-card:hover { box-shadow: 0 6px 20px rgba(0,0,0,.1); transform: translateY(-2px); }
+</style>
+</head>
+<body class="bg-gray-100 select-none">
+
+<!-- TOP BAR -->
+<div class="bg-white border-b px-6 py-3 flex items-center justify-between sticky top-0 z-40">
+  <div>
+    <h1 class="font-bold text-gray-800 text-base">📊 平台銷售記錄</h1>
+    <p class="text-xs text-gray-400 mt-0.5">Hape International (Hong Kong) Ltd.</p>
+  </div>
+  <div class="flex gap-2">
+    <button onclick="downloadTemplate()"
+      class="text-xs border border-dashed border-blue-300 text-blue-600 rounded-lg px-3 py-1.5 hover:bg-blue-50 transition-colors font-semibold">
+      ⬇️ 下載 CSV 範本
+    </button>
+    <button onclick="openCsvModal()"
+      class="text-xs border rounded-lg px-3 py-1.5 hover:bg-gray-50 transition-colors">
+      📥 批量導入 CSV
+    </button>
+    <button onclick="openShopifyModal()"
+      class="text-xs border border-green-300 text-green-700 rounded-lg px-3 py-1.5 hover:bg-green-50 transition-colors font-semibold">
+      🛍️ Shopify 導入
+    </button>
+    <button onclick="openHktvModal()"
+      class="text-xs border border-indigo-300 text-indigo-700 rounded-lg px-3 py-1.5 hover:bg-indigo-50 transition-colors font-semibold">
+      📦 HKTV 導入
+    </button>
+    <button onclick="loadData()"
+      class="text-xs bg-blue-600 text-white rounded-lg px-3 py-1.5 hover:bg-blue-700 transition-colors">
+      🔄 刷新
+    </button>
+  </div>
+</div>
+
+<!-- PLATFORM TABS -->
+<div class="bg-white border-b sticky top-12 z-30 overflow-x-auto">
+  <div class="flex" id="platform-tabs"></div>
+</div>
+
+<!-- DATE FILTER -->
+<div class="bg-white border-b px-6 py-2.5 sticky top-[88px] z-20 flex items-center gap-3 flex-wrap">
+  <div id="period-btns" class="flex gap-1">
+    <button class="pbtn" data-p="today"  onclick="setPeriod('today')">今日</button>
+    <button class="pbtn" data-p="week"   onclick="setPeriod('week')">本週</button>
+    <button class="pbtn active" data-p="month"  onclick="setPeriod('month')">本月</button>
+    <button class="pbtn" data-p="custom" onclick="setPeriod('custom')">自訂</button>
+  </div>
+  <div id="custom-range" class="hidden flex items-center gap-2">
+    <input type="date" id="date-from"
+      class="text-xs border rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-300">
+    <span class="text-gray-400 text-xs">至</span>
+    <input type="date" id="date-to"
+      class="text-xs border rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-300">
+    <button onclick="applyCustom()"
+      class="text-xs bg-blue-600 text-white rounded-lg px-3 py-1.5 hover:bg-blue-700">搜尋</button>
+  </div>
+  <div class="ml-auto text-xs text-gray-400 font-mono" id="range-label"></div>
+</div>
+
+<!-- STATS BAR -->
+<div class="bg-white border-b px-6 py-3 overflow-x-auto">
+  <div class="flex gap-8" id="stats-bar-inner"></div>
+</div>
+
+<!-- ALL-PLATFORM SUMMARY CARDS -->
+<div id="all-summary" class="px-4 pt-4 max-w-screen-2xl mx-auto">
+  <div class="grid grid-cols-5 gap-3" id="plat-cards"></div>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="p-4 max-w-screen-2xl mx-auto flex gap-4">
+  <div class="w-72 flex-shrink-0 space-y-3">
+
+    <!-- Add Record Form -->
+    <div id="add-form-wrap" class="hidden bg-white rounded-xl border p-4 space-y-3">
+      <h3 class="font-semibold text-sm text-gray-700">➕ 新增記錄</h3>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">日期 *</label>
+        <input type="date" id="f-date"
+          class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+      </div>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">SKU</label>
+        <div class="relative">
+          <input type="text" id="f-sku" autocomplete="off" placeholder="e.g. E3170"
+            oninput="skuAc(this.value)"
+            class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300 font-mono">
+          <div id="sku-dd"
+            class="hidden absolute z-50 w-full bg-white border border-blue-200 rounded-lg shadow-lg mt-1 max-h-40 overflow-y-auto text-xs"></div>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">中文名稱</label>
+        <input type="text" id="f-name-zh" placeholder="自動填入或手動輸入"
+          class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+      </div>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">英文名稱</label>
+        <input type="text" id="f-name-en" placeholder="自動填入或手動輸入"
+          class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">數量 *</label>
+          <input type="number" id="f-qty" min="1" value="1"
+            class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+        </div>
+        <div>
+          <label class="text-xs text-gray-500 block mb-1" id="f-amount-label">金額 (HKD)</label>
+          <input type="number" id="f-amount" min="0" step="0.01" placeholder="0.00"
+            oninput="updateFormPreview()"
+            class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+        </div>
+      </div>
+
+      <!-- HKTV commission preview -->
+      <div id="f-commission-info" class="hidden bg-orange-50 border border-orange-100 rounded-lg px-3 py-2 text-xs space-y-1">
+        <div class="flex justify-between text-gray-500">
+          <span id="f-preview-label">25% 佣金</span>
+          <span id="f-preview-fee" class="text-red-500 font-semibold"></span>
+        </div>
+        <div class="flex justify-between font-semibold border-t border-orange-100 pt-1">
+          <span class="text-gray-600">實收</span>
+          <span id="f-preview-net" class="text-green-600"></span>
+        </div>
+      </div>
+
+      <!-- Shopify-only fields -->
+      <div id="f-shopify-fields" class="hidden space-y-3">
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">訂單編號 (Order ID)</label>
+          <div class="flex gap-2">
+            <input type="text" id="f-order-id" placeholder="e.g. #1001"
+              class="flex-1 text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300 font-mono">
+            <button onclick="copyLastOrder()"
+              class="text-xs border border-green-300 text-green-700 bg-green-50 rounded-lg px-2.5 py-1.5 hover:bg-green-100 transition-colors whitespace-nowrap font-semibold">
+              📋 同單複製
+            </button>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">整單折扣率 (%)</label>
+          <input type="number" id="f-discount-rate" min="0" max="100" step="0.1" placeholder="0 = 無折扣"
+            oninput="updateShopifyPreview()"
+            class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+        </div>
+        <!-- Shopify discount preview -->
+        <div id="f-shopify-info" class="hidden bg-green-50 border border-green-100 rounded-lg px-3 py-2 text-xs space-y-1">
+          <div class="flex justify-between text-gray-500">
+            <span id="f-shopify-preview-label">折扣</span>
+            <span id="f-shopify-preview-disc" class="text-red-500 font-semibold"></span>
+          </div>
+          <div class="flex justify-between font-semibold border-t border-green-100 pt-1">
+            <span class="text-gray-600">實收</span>
+            <span id="f-shopify-preview-net" class="text-green-600"></span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">備注</label>
+        <input type="text" id="f-notes" placeholder="(選填)"
+          class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+      </div>
+      <button onclick="addRecord()"
+        class="w-full bg-blue-600 text-white text-sm font-semibold rounded-lg py-2 hover:bg-blue-700 transition-colors">
+        ＋ 新增
+      </button>
+      <div id="add-msg" class="text-xs font-semibold"></div>
+    </div>
+
+    <!-- Platform Ranking Panel -->
+    <div id="plat-mini-wrap" class="bg-white rounded-xl border p-4">
+      <h3 class="font-semibold text-sm text-gray-700 mb-3">🏆 平台排名（實收）</h3>
+      <div id="plat-mini" class="space-y-2">
+        <div class="text-xs text-gray-400 text-center py-4">載入中…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Records Table -->
+  <div class="flex-1 min-w-0">
+    <div class="bg-white rounded-xl border overflow-hidden">
+      <div class="px-4 py-3 border-b flex items-center justify-between">
+        <span class="font-semibold text-sm text-gray-700" id="table-title">記錄列表</span>
+        <span class="text-xs text-gray-400" id="rec-count">—</span>
+      </div>
+      <div class="overflow-x-auto max-h-[60vh] overflow-y-auto">
+        <table class="w-full text-xs">
+          <thead id="records-thead" class="bg-gray-50 sticky top-0"></thead>
+          <tbody id="records-tbody">
+            <tr><td colspan="9" class="text-center text-gray-400 py-12">載入中…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CHARTS SECTION -->
+<div class="p-4 max-w-screen-2xl mx-auto space-y-4">
+  <h2 class="font-bold text-gray-700">📈 數據分析</h2>
+  <div class="grid grid-cols-3 gap-4">
+    <div class="col-span-2 bg-white rounded-xl border p-4">
+      <h3 class="font-semibold text-sm text-gray-600 mb-3" id="trend-title">每日銷售趨勢</h3>
+      <canvas id="chart-trend"></canvas>
+    </div>
+    <div class="bg-white rounded-xl border p-4">
+      <h3 class="font-semibold text-sm text-gray-600 mb-3">各平台佔比（實收金額）</h3>
+      <canvas id="chart-plat"></canvas>
+    </div>
+  </div>
+  <div class="bg-white rounded-xl border p-4">
+    <h3 class="font-semibold text-sm text-gray-600 mb-3">Top 10 暢銷 SKU（數量）</h3>
+    <canvas id="chart-sku" style="max-height:260px;"></canvas>
+  </div>
+</div>
+
+<!-- CSV IMPORT MODAL -->
+<div id="csvModal" style="display:none;"
+  class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col" style="max-height:88vh;">
+    <div class="flex items-center justify-between px-5 py-4 border-b flex-shrink-0">
+      <div>
+        <h2 class="font-semibold text-base">📥 批量導入 CSV</h2>
+        <p class="text-xs text-gray-400 mt-0.5">支援每月銷售原始格式或簡易格式</p>
+      </div>
+      <button onclick="closeCsvModal()" class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+    </div>
+    <div class="p-5 space-y-4 overflow-y-auto flex-1">
+      <div>
+        <div class="text-sm font-semibold text-gray-600 mb-2">選擇平台 *</div>
+        <div id="csv-plat-btns" class="flex flex-wrap gap-2"></div>
+      </div>
+      <div class="bg-blue-50 border border-blue-100 rounded-lg px-4 py-3 text-xs text-blue-700 space-y-1">
+        <div class="font-semibold">支援格式：</div>
+        <div>📌 <strong>原始月報格式</strong>：上傳每月多平台 CSV，自動按平台提取對應欄位</div>
+        <div>📌 <strong>簡易格式</strong>：日期, SKU, 中文名, 英文名, 數量, 金額（平台請在上方選擇）</div>
+        <div>📌 <strong>日期格式</strong>：<code>2026-10-01</code>、<code>1-Oct</code>、<code>14-Nov</code>，空白日期自動沿用上行</div>
+        <div>📌 <strong>分隔符</strong>：逗號或 Tab（Excel 匯出）均自動識別</div>
+      </div>
+      <div>
+        <div class="text-sm font-semibold text-gray-600 mb-2">選擇檔案</div>
+        <input type="file" id="csv-file" accept=".csv,.tsv,.txt" onchange="previewCsv()"
+          class="w-full text-xs border rounded-lg px-3 py-2">
+      </div>
+      <div id="csv-preview-wrap" class="hidden">
+        <div class="text-sm font-semibold text-gray-600 mb-2">預覽（前 5 筆）</div>
+        <div class="overflow-x-auto border rounded-lg">
+          <table id="csv-preview-tbl" class="w-full text-xs"></table>
+        </div>
+        <div class="mt-1.5 text-xs text-gray-500" id="csv-row-label"></div>
+      </div>
+      <div id="csv-prog-wrap" class="hidden space-y-2">
+        <div class="flex justify-between text-xs text-gray-500">
+          <span id="csv-prog-txt">處理中…</span>
+          <span id="csv-prog-pct" class="font-mono font-bold"></span>
+        </div>
+        <div class="w-full bg-gray-100 rounded-full h-2.5">
+          <div id="csv-prog-bar" class="bg-blue-600 h-2.5 rounded-full transition-all" style="width:0%"></div>
+        </div>
+      </div>
+      <div id="csv-result" class="hidden text-xs rounded-lg px-4 py-3"></div>
+    </div>
+    <div class="px-5 py-4 border-t flex gap-2 justify-end flex-shrink-0 bg-gray-50 rounded-b-2xl">
+      <button onclick="closeCsvModal()" class="text-xs border rounded-lg px-4 py-2 hover:bg-gray-100">取消</button>
+      <button id="csv-btn" onclick="importCsv()" disabled
+        class="text-xs bg-blue-600 text-white rounded-lg px-5 py-2 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed font-medium">
+        🚀 開始導入
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- SHOPIFY CSV IMPORT MODAL -->
+<div id="shopifyModal" style="display:none;"
+  class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col" style="max-height:88vh;">
+    <div class="flex items-center justify-between px-5 py-4 border-b flex-shrink-0">
+      <div>
+        <h2 class="font-semibold text-base">🛍️ Shopify 原始 CSV 導入</h2>
+        <p class="text-xs text-gray-400 mt-0.5">直接上傳 Shopify 後台匯出的 CSV，系統自動解析</p>
+      </div>
+      <button onclick="closeShopifyModal()" class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+    </div>
+    <div class="p-5 space-y-4 overflow-y-auto flex-1">
+      <div>
+        <div class="text-sm font-semibold text-gray-600 mb-2">選擇 Shopify 店舖 *</div>
+        <div class="flex gap-2" id="shpfy-plat-btns"></div>
+      </div>
+      <div class="bg-green-50 border border-green-100 rounded-lg px-4 py-3 text-xs text-green-700 space-y-1">
+        <div class="font-semibold">自動處理：</div>
+        <div>✅ 跳過 <strong>已全額退款</strong> 訂單（refunded）</div>
+        <div>⚠️ 保留 <strong>部分退款</strong> 訂單（partially_refunded）整單</div>
+        <div>✅ 自動計算每單 <strong>折扣率</strong>（Discount Amount ÷ Subtotal）</div>
+        <div>✅ 自動拆分 <strong>中英文名稱</strong>（以 ｜ 分隔，去除品牌前綴）</div>
+        <div>✅ 保留 <strong>訂單號</strong>（order_id）</div>
+      </div>
+      <div>
+        <div class="text-sm font-semibold text-gray-600 mb-2">選擇 Shopify 匯出 CSV</div>
+        <input type="file" id="shpfy-file" accept=".csv" onchange="previewShopifyCsv()"
+          class="w-full text-xs border rounded-lg px-3 py-2">
+      </div>
+      <div id="shpfy-preview-wrap" class="hidden">
+        <div class="text-sm font-semibold text-gray-600 mb-2">預覽（前 5 筆）</div>
+        <div class="overflow-x-auto border rounded-lg">
+          <table id="shpfy-preview-tbl" class="w-full text-xs"></table>
+        </div>
+        <div class="mt-1.5 text-xs text-gray-500" id="shpfy-row-label"></div>
+      </div>
+      <div id="shpfy-prog-wrap" class="hidden space-y-2">
+        <div class="flex justify-between text-xs text-gray-500">
+          <span id="shpfy-prog-txt">處理中…</span>
+          <span id="shpfy-prog-pct" class="font-mono font-bold"></span>
+        </div>
+        <div class="w-full bg-gray-100 rounded-full h-2.5">
+          <div id="shpfy-prog-bar" class="bg-green-500 h-2.5 rounded-full transition-all" style="width:0%"></div>
+        </div>
+      </div>
+      <div id="shpfy-result" class="hidden text-xs rounded-lg px-4 py-3"></div>
+    </div>
+    <div class="px-5 py-4 border-t flex gap-2 justify-end flex-shrink-0 bg-gray-50 rounded-b-2xl">
+      <button onclick="closeShopifyModal()" class="text-xs border rounded-lg px-4 py-2 hover:bg-gray-100">取消</button>
+      <button id="shpfy-import-btn" onclick="importShopifyCsv()" disabled
+        class="text-xs bg-green-600 text-white rounded-lg px-5 py-2 hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed font-medium">
+        🚀 開始導入
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- HKTV IMPORT MODAL -->
+<div id="hktvModal" style="display:none;"
+  class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col" style="max-height:88vh;">
+    <div class="flex items-center justify-between px-5 py-4 border-b flex-shrink-0">
+      <div>
+        <h2 class="font-semibold text-base">📦 HKTV Daily Order 導入</h2>
+        <p class="text-xs text-gray-400 mt-0.5">上傳 HKTV Daily Order Report (.xlsx)，系統自動識別 Store ID</p>
+      </div>
+      <button onclick="closeHktvModal()" class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+    </div>
+    <div class="p-5 space-y-4 overflow-y-auto flex-1">
+      <div class="bg-indigo-50 border border-indigo-100 rounded-lg px-4 py-3 text-xs text-indigo-700 space-y-1">
+        <div class="font-semibold">自動處理：</div>
+        <div>✅ 自動從 Store ID 識別 <strong>平台</strong>（H0159001 = Hape｜B2030001 = Ricoutlet）</div>
+        <div>✅ 跳過非 <strong>CONFIRMED</strong> 狀態訂單</div>
+        <div>✅ 自動計算 <strong>客戶折扣率</strong>（Discount ÷ Unit × Qty）</div>
+        <div>✅ 重複導入自動 <strong>upsert</strong>（order_id + platform + sku）</div>
+        <div>⚠️ 佣金（25%）在顯示層計算，導入原始金額 <strong>T = Q × U − 平台 D</strong></div>
+      </div>
+      <div>
+        <div class="text-sm font-semibold text-gray-600 mb-2">選擇 HKTV Daily Order .xlsx</div>
+        <div class="flex gap-4 mb-2 text-xs text-gray-600">
+          <span class="font-medium">店舖：</span>
+          <label class="flex items-center gap-1 cursor-pointer">
+            <input type="radio" name="hktvStore" value="hktv_hape" checked> Hape
+          </label>
+          <label class="flex items-center gap-1 cursor-pointer">
+            <input type="radio" name="hktvStore" value="hktv_ricoutlet"> Ricoutlet
+          </label>
+        </div>
+        <input type="file" id="hktv-file-input" accept=".xlsx" onchange="previewHktvXlsx()"
+          class="w-full text-xs border rounded-lg px-3 py-2">
+      </div>
+      <div id="hktv-preview-wrap" class="hidden">
+        <div class="text-sm font-semibold text-gray-600 mb-2">預覽（前 5 筆）</div>
+        <p id="hktv-preview-info" class="text-xs text-gray-500 mb-2"></p>
+        <div class="overflow-x-auto border rounded-lg">
+          <table class="w-full text-xs">
+            <thead class="bg-gray-50 text-gray-500">
+              <tr>
+                <th class="py-1 px-2 text-left font-medium">Order ID</th>
+                <th class="py-1 px-2 text-left font-medium">日期</th>
+                <th class="py-1 px-2 text-left font-medium">SKU</th>
+                <th class="py-1 px-2 text-left font-medium">品名</th>
+                <th class="py-1 px-2 text-right font-medium">數量</th>
+                <th class="py-1 px-2 text-right font-medium">金額 (T)</th>
+              </tr>
+            </thead>
+            <tbody id="hktv-preview-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="hktv-prog-wrap" class="hidden space-y-2">
+        <div class="flex justify-between text-xs text-gray-500">
+          <span id="hktv-prog-txt">處理中…</span>
+          <span id="hktv-prog-pct" class="font-mono font-bold"></span>
+        </div>
+        <div class="w-full bg-gray-100 rounded-full h-2.5">
+          <div id="hktv-prog-bar" class="bg-indigo-500 h-2.5 rounded-full transition-all" style="width:0%"></div>
+        </div>
+      </div>
+      <div id="hktv-result" class="hidden text-xs rounded-lg px-4 py-3"></div>
+    </div>
+    <div class="px-5 py-4 border-t flex gap-2 justify-end flex-shrink-0 bg-gray-50 rounded-b-2xl">
+      <button onclick="closeHktvModal()" class="text-xs border rounded-lg px-4 py-2 hover:bg-gray-100">取消</button>
+      <button id="hktv-import-btn" onclick="importHktvData()" disabled
+        class="text-xs bg-indigo-600 text-white rounded-lg px-5 py-2 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed font-medium">
+        🚀 開始導入
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ✅ NEW: EDIT MODAL -->
+<div id="editModal" style="display:none;"
+  class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4"
+  onclick="if(event.target===this)closeEditModal()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col" style="max-height:88vh;">
+    <div class="flex items-center justify-between px-5 py-4 border-b flex-shrink-0">
+      <div>
+        <h2 class="font-semibold text-base">✏️ 修改記錄</h2>
+        <p class="text-xs text-gray-400 mt-0.5" id="edit-platform-label"></p>
+      </div>
+      <button onclick="closeEditModal()" class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+    </div>
+    <div class="p-5 space-y-3 overflow-y-auto flex-1">
+      <!-- hidden fields -->
+      <input type="hidden" id="edit-id">
+      <input type="hidden" id="edit-platform">
+      <input type="hidden" id="edit-original-discrate">
+
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">日期 *</label>
+        <input type="date" id="edit-date"
+          class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+      </div>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">SKU</label>
+        <input type="text" id="edit-sku"
+          class="w-full text-xs border rounded-lg px-3 py-2 font-mono focus:outline-none focus:ring-2 focus:ring-blue-300">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">中文名稱</label>
+          <input type="text" id="edit-name-zh"
+            class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+        </div>
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">英文名稱</label>
+          <input type="text" id="edit-name-en"
+            class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">數量 *</label>
+          <input type="number" id="edit-qty" min="1"
+            class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+        </div>
+        <div>
+          <label class="text-xs text-gray-500 block mb-1" id="edit-amount-label">金額 (HKD)</label>
+          <input type="number" id="edit-amount" min="0" step="0.01"
+            class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+        </div>
+      </div>
+
+      <!-- Order ID：HKTV + Shopify 共用 -->
+      <div id="edit-order-wrap" class="hidden">
+        <label class="text-xs text-gray-500 block mb-1">訂單編號 (Order ID)</label>
+        <input type="text" id="edit-order-id"
+          class="w-full text-xs border rounded-lg px-3 py-2 font-mono focus:outline-none focus:ring-2 focus:ring-blue-300">
+      </div>
+
+      <!-- 折扣率：Shopify only -->
+      <div id="edit-discrate-wrap" class="hidden">
+        <label class="text-xs text-gray-500 block mb-1">整單折扣率 (%)</label>
+        <input type="number" id="edit-discount-rate" min="0" max="100" step="0.1"
+          class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+      </div>
+
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">備注</label>
+        <input type="text" id="edit-notes"
+          class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300">
+      </div>
+      <div id="edit-msg" class="text-xs font-semibold min-h-4"></div>
+    </div>
+    <div class="px-5 py-4 border-t flex gap-2 justify-end flex-shrink-0 bg-gray-50 rounded-b-2xl">
+      <button onclick="closeEditModal()" class="text-xs border rounded-lg px-4 py-2 hover:bg-gray-100">取消</button>
+      <button onclick="saveEdit()"
+        class="text-xs bg-blue-600 text-white rounded-lg px-5 py-2 hover:bg-blue-700 font-medium">
+        💾 儲存
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+//  CONSTANTS
+// ════════════════════════════════════════
+const PLATFORMS = [
+  { id: 'hktv_hape',          label: 'HKTVmall Hape',      short: 'HKTV Hape', color: '#3b82f6', emoji: '🛒' },
+  { id: 'hktv_ricoutlet',     label: 'HKTVmall Ricoutlet', short: 'HKTV Ric',  color: '#8b5cf6', emoji: '🏪' },
+  { id: 'shopify_eurekakids', label: 'Shopify Eurekakids', short: 'Shpfy EK',  color: '#10b981', emoji: '🧸' },
+  { id: 'shopify_ricoutlet',  label: 'Shopify Ricoutlet',  short: 'Shpfy Ric', color: '#f59e0b', emoji: '💻' },
+  { id: 'decathlon',          label: 'Decathlon Hape',     short: 'Decathlon', color: '#ef4444', emoji: '🏃' },
+]
+const TAB_ALL = { id: 'all', label: '全平台總覽', color: '#6366f1', emoji: '📋' }
+
+const CSV_OFFSET = {
+  hktv_hape:          0,
+  shopify_eurekakids: 7,
+  hktv_ricoutlet:     13,
+  shopify_ricoutlet:  20,
+  decathlon:          27,
+}
+
+const PLATFORM_COMMISSION = {
+  hktv_hape:      0.25,
+  hktv_ricoutlet: 0.25,
+  decathlon:      0.26,
+}
+
+// ════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════
+function isHktvPlat(id)    { return id in PLATFORM_COMMISSION }
+function isShopifyPlat(id) { return id === 'shopify_eurekakids' || id === 'shopify_ricoutlet' }
+
+function calcNet(amount, platId, discountRate) {
+  const a = parseFloat(amount) || 0
+  if (isShopifyPlat(platId)) {
+    const dr = parseFloat(discountRate) || 0
+    return a * (1 - dr)
+  }
+  const rate = PLATFORM_COMMISSION[platId] || 0
+  return a * (1 - rate)
+}
+
+function fmtAmt(v) {
+  return 'HK$' + (parseFloat(v) || 0)
+    .toFixed(2)
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+// ════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════
+let curPlatform     = 'all'
+let curPeriod       = 'month'
+let dateFrom        = ''
+let dateTo          = ''
+let allRecords      = []
+let products        = []
+let csvPlatform     = 'hktv_hape'
+let csvParsed       = []
+let selectedRecords = new Map()
+let chartTrend      = null
+let chartPlat       = null
+let chartSku        = null
+let lastOrderInfo   = { orderId: '', discountRate: '', date: '' }
+
+// ════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', async () => {
+  buildPlatformTabs()
+  buildCsvPlatBtns()
+  updateLayout()
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0]
+  setPeriod('month')
+  loadProducts()
+})
+
+// ════════════════════════════════════════
+//  LAYOUT TOGGLE
+// ════════════════════════════════════════
+function updateLayout() {
+  const isAll     = curPlatform === 'all'
+  const isHktv    = isHktvPlat(curPlatform)
+  const isShopify = isShopifyPlat(curPlatform)
+
+  document.getElementById('add-form-wrap').classList.toggle('hidden', isAll)
+  document.getElementById('plat-mini-wrap').classList.toggle('hidden', !isAll)
+  document.getElementById('all-summary').classList.toggle('hidden', !isAll)
+  document.getElementById('trend-title').textContent =
+    isAll ? '各平台每日銷售趨勢（堆疊 · 實收）' : '每日銷售趨勢'
+
+  const lbl = document.getElementById('f-amount-label')
+  if (lbl) {
+    if (isHktv) {
+      const rate = PLATFORM_COMMISSION[curPlatform] || 0
+      lbl.textContent = `原價 (HKD)（含 ${Math.round(rate*100)}% 佣金）`
+    } else if (isShopify) {
+      lbl.textContent = 'SRP (HKD)'
+    } else {
+      lbl.textContent = '金額 (HKD)'
+    }
+  }
+
+  const sf = document.getElementById('f-shopify-fields')
+  if (sf) sf.classList.toggle('hidden', !isShopify)
+
+  updateCommissionPreview()
+  updateShopifyPreview()
+}
+
+function updateCommissionPreview() {
+  const info = document.getElementById('f-commission-info')
+  if (!info) return
+  if (!isHktvPlat(curPlatform)) { info.classList.add('hidden'); return }
+  const amt = parseFloat(document.getElementById('f-amount').value) || 0
+  if (!amt) { info.classList.add('hidden'); return }
+  const rate = PLATFORM_COMMISSION[curPlatform] || 0
+  const fee  = amt * rate
+  const net  = amt - fee
+  document.getElementById('f-preview-label').textContent = Math.round(rate * 100) + '% 佣金'
+  document.getElementById('f-preview-fee').textContent   = fmtAmt(fee)
+  document.getElementById('f-preview-net').textContent   = fmtAmt(net)
+  info.classList.remove('hidden')
+}
+
+function updateShopifyPreview() {
+  const info = document.getElementById('f-shopify-info')
+  if (!info) return
+  if (!isShopifyPlat(curPlatform)) { info.classList.add('hidden'); return }
+  const amt = parseFloat(document.getElementById('f-amount').value) || 0
+  const pct = parseFloat(document.getElementById('f-discount-rate').value) || 0
+  if (!amt || !pct) { info.classList.add('hidden'); return }
+  const rate = pct / 100
+  const disc = amt * rate
+  const net  = amt - disc
+  document.getElementById('f-shopify-preview-label').textContent = pct.toFixed(0) + '% 折扣'
+  document.getElementById('f-shopify-preview-disc').textContent  = '-' + fmtAmt(disc)
+  document.getElementById('f-shopify-preview-net').textContent   = fmtAmt(net)
+  info.classList.remove('hidden')
+}
+
+function updateFormPreview() {
+  updateCommissionPreview()
+  updateShopifyPreview()
+}
+
+function copyLastOrder() {
+  if (!lastOrderInfo.orderId && !lastOrderInfo.discountRate) {
+    showAddMsg('warn', '⚠️ 尚未有上一筆記錄')
+    return
+  }
+  document.getElementById('f-order-id').value      = lastOrderInfo.orderId || ''
+  document.getElementById('f-discount-rate').value = lastOrderInfo.discountRate || ''
+  if (lastOrderInfo.date) document.getElementById('f-date').value = lastOrderInfo.date
+  document.getElementById('f-sku').value     = ''
+  document.getElementById('f-name-zh').value = ''
+  document.getElementById('f-name-en').value = ''
+  document.getElementById('f-qty').value     = 1
+  document.getElementById('f-amount').value  = ''
+  document.getElementById('sku-dd').classList.add('hidden')
+  updateShopifyPreview()
+  showAddMsg('ok', '✅ 已帶入上單資料')
+}
+
+// ════════════════════════════════════════
+//  PLATFORM TABS
+// ════════════════════════════════════════
+function buildPlatformTabs() {
+  document.getElementById('platform-tabs').innerHTML =
+    [TAB_ALL, ...PLATFORMS].map(p => `
+      <button id="ptab-${p.id}"
+        class="ptab ${p.id === curPlatform ? 'active' : ''}"
+        style="--tc:${p.color}"
+        onclick="switchPlatform('${p.id}')">
+        ${p.emoji} ${p.label}
+      </button>`).join('')
+}
+
+function switchPlatform(id) {
+  curPlatform = id
+  buildPlatformTabs()
+  updateLayout()
+  loadData()
+}
+
+// ════════════════════════════════════════
+//  DATE PERIOD
+// ════════════════════════════════════════
+function setPeriod(period) {
+  curPeriod = period
+  document.querySelectorAll('.pbtn').forEach(b =>
+    b.classList.toggle('active', b.dataset.p === period))
+
+  const today = new Date()
+  const fmt   = d => d.toISOString().split('T')[0]
+
+  if (period === 'today') {
+    dateFrom = dateTo = fmt(today)
+  } else if (period === 'week') {
+    const mon = new Date(today)
+    mon.setDate(today.getDate() - ((today.getDay() + 6) % 7))
+    const sun = new Date(mon); sun.setDate(mon.getDate() + 6)
+    dateFrom = fmt(mon); dateTo = fmt(sun)
+  } else if (period === 'month') {
+    dateFrom = fmt(new Date(today.getFullYear(), today.getMonth(), 1))
+    dateTo   = fmt(new Date(today.getFullYear(), today.getMonth() + 1, 0))
+  } else if (period === 'custom') {
+    document.getElementById('custom-range').classList.remove('hidden')
+    return
+  }
+
+  document.getElementById('custom-range').classList.add('hidden')
+  document.getElementById('date-from').value = dateFrom
+  document.getElementById('date-to').value   = dateTo
+  document.getElementById('range-label').textContent = `${dateFrom} → ${dateTo}`
+  loadData()
+}
+
+function applyCustom() {
+  dateFrom = document.getElementById('date-from').value
+  dateTo   = document.getElementById('date-to').value
+  if (!dateFrom || !dateTo) return
+  document.getElementById('range-label').textContent = `${dateFrom} → ${dateTo}`
+  loadData()
+}
+
+// ════════════════════════════════════════
+//  LOAD DATA
+// ════════════════════════════════════════
+async function loadData() {
+  clearSelection()
+  if (curPeriod === 'custom') {
+    dateFrom = document.getElementById('date-from').value
+    dateTo   = document.getElementById('date-to').value
+    if (!dateFrom || !dateTo) return
+  }
+  if (!dateFrom || !dateTo) return
+
+  try {
+    const filter = curPlatform === 'all'
+      ? `?sale_date=gte.${dateFrom}&sale_date=lte.${dateTo}&order=sale_date.desc,created_at.desc&limit=2000`
+      : `?platform=eq.${encodeURIComponent(curPlatform)}`
+        + `&sale_date=gte.${dateFrom}&sale_date=lte.${dateTo}`
+        + `&order=sale_date.desc,created_at.desc&limit=1000`
+
+    const rows = await DB._supabaseFetch('platform_sales', { filter })
+    allRecords  = rows || []
+
+    renderTable()
+    renderStats()
+    renderCharts()
+
+    if (curPlatform === 'all') {
+      renderPlatCards()
+      document.getElementById('table-title').textContent = '📋 全平台銷售記錄'
+    } else {
+      const p = PLATFORMS.find(x => x.id === curPlatform)
+      document.getElementById('table-title').textContent = `${p?.emoji} ${p?.label}`
+    }
+  } catch(e) { console.error('loadData:', e) }
+}
+
+// ════════════════════════════════════════
+//  TABLE
+// ════════════════════════════════════════
+function renderTable() {
+  const isAll     = curPlatform === 'all'
+  const isHktv    = isHktvPlat(curPlatform)
+  const isShopify = isShopifyPlat(curPlatform)
+  const commRate  = PLATFORM_COMMISSION[curPlatform] || 0
+  const commLabel = Math.round(commRate * 100) + '% 佣金'
+
+  document.getElementById('records-thead').innerHTML = `<tr>
+    <th class="px-3 py-2 w-8">
+      <input type="checkbox" id="sel-all-cb" class="rounded accent-blue-600"
+        onchange="toggleSelectAll(this)">
+    </th>
+    ${isAll     ? '<th class="text-left px-3 py-2 text-gray-500 font-semibold whitespace-nowrap">平台</th>' : ''}
+    ${isShopify ? '<th class="text-left px-3 py-2 text-gray-500 font-semibold whitespace-nowrap">訂單#</th>' : ''}
+    <th class="text-left px-3 py-2 text-gray-500 font-semibold whitespace-nowrap">日期</th>
+    <th class="text-left px-3 py-2 text-gray-500 font-semibold">SKU</th>
+    <th class="text-left px-3 py-2 text-gray-500 font-semibold">中文名稱</th>
+    <th class="text-left px-3 py-2 text-gray-500 font-semibold">英文名稱</th>
+    <th class="text-center px-3 py-2 text-gray-500 font-semibold">數量</th>
+    ${isHktv ? `
+      <th class="text-right px-3 py-2 text-gray-400 font-semibold">原價</th>
+      <th class="text-right px-3 py-2 text-gray-500 font-semibold">${commLabel}</th>
+      <th class="text-right px-3 py-2 text-green-600 font-semibold">實收</th>
+    ` : isShopify ? `
+      <th class="text-right px-3 py-2 text-gray-400 font-semibold">SRP</th>
+      <th class="text-right px-3 py-2 text-gray-500 font-semibold">折扣</th>
+      <th class="text-right px-3 py-2 text-green-600 font-semibold">實收</th>
+    ` : `
+      <th class="text-right px-3 py-2 text-gray-500 font-semibold">
+        ${isAll ? '金額（實收）' : '金額'}
+      </th>
+    `}
+    <th class="text-left px-3 py-2 text-gray-500 font-semibold">備注</th>
+    <th class="px-3 py-2"></th>
+  </tr>`
+
+  const displayRecords = isShopify
+    ? [...allRecords].sort((a, b) => {
+        const oa = a.order_id || '', ob = b.order_id || ''
+        if (oa !== ob) return ob.localeCompare(oa)
+        if (a.sale_date !== b.sale_date) return a.sale_date < b.sale_date ? 1 : -1
+        return 0
+      })
+    : allRecords
+
+  let prevOrderId = null
+  const tbody = document.getElementById('records-tbody')
+  tbody.innerHTML = displayRecords.map(r => {
+    const pi       = PLATFORMS.find(p => p.id === r.platform)
+    const gross    = parseFloat(r.amount) || null
+    const discRate = parseFloat(r.discount_rate) || 0
+    const fee      = (gross != null && isHktvPlat(r.platform))
+      ? gross * (PLATFORM_COMMISSION[r.platform] || 0) : null
+    const disc     = (gross != null && isShopifyPlat(r.platform) && discRate > 0)
+      ? gross * discRate : null
+    const net      = gross != null ? calcNet(gross, r.platform, discRate) : null
+
+    let rowBorderClass = ''
+    if (isShopify && r.order_id) {
+      rowBorderClass = r.order_id === prevOrderId
+        ? 'border-l-4 border-l-green-200'
+        : 'border-l-4 border-l-green-500'
+    }
+    prevOrderId = r.order_id || null
+
+    const displayAmt = gross != null ? fmtAmt(isAll ? net : gross) : '—'
+
+    return `
+      <tr class="hover:bg-gray-50 border-b border-gray-50 last:border-0 ${rowBorderClass}"
+            style="${selectedRecords.has(r.id) ? 'background:#eff6ff;' : ''}">
+        <td class="px-3 py-2">
+          <input type="checkbox" class="row-cb rounded accent-blue-600"
+            data-id="${r.id}"
+            data-sku="${esc(r.sku||'')}"
+            data-qty="${r.quantity||0}"
+            data-zh="${esc(r.product_name_zh||'')}"
+            data-en="${esc(r.product_name_en||'')}"
+            data-platform="${r.platform}"
+            data-amount="${r.amount||0}"
+            data-discrate="${r.discount_rate||0}"
+            ${selectedRecords.has(r.id) ? 'checked' : ''}
+            onchange="toggleRow(this)">
+        </td>
+        ${isAll ? `
+          <td class="px-3 py-2 whitespace-nowrap">
+            <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold text-white"
+              style="background:${pi?.color||'#9ca3af'}">
+              ${pi?.emoji||''} ${pi?.short||r.platform}
+            </span>
+          </td>` : ''}
+        ${isShopify ? `
+          <td class="px-3 py-2 font-mono text-xs text-gray-400 whitespace-nowrap">${r.order_id || '—'}</td>
+        ` : ''}
+        <td class="px-3 py-2 text-gray-600 whitespace-nowrap">${r.sale_date}</td>
+        <td class="px-3 py-2 font-mono font-bold text-blue-700">${r.sku||'—'}</td>
+        <td class="px-3 py-2 text-gray-700 max-w-[120px] truncate" title="${esc(r.product_name_zh)}">${r.product_name_zh||'—'}</td>
+        <td class="px-3 py-2 text-gray-500 max-w-[120px] truncate" title="${esc(r.product_name_en)}">${r.product_name_en||'—'}</td>
+        <td class="px-3 py-2 text-center font-bold">${r.quantity}</td>
+        ${isHktv ? `
+          <td class="px-3 py-2 text-right font-mono text-gray-400">${gross != null ? fmtAmt(gross) : '—'}</td>
+          <td class="px-3 py-2 text-right font-mono text-red-400">${fee != null ? '-' + fmtAmt(fee) : '—'}</td>
+          <td class="px-3 py-2 text-right font-mono text-green-700 font-semibold">${net != null ? fmtAmt(net) : '—'}</td>
+        ` : isShopify ? `
+          <td class="px-3 py-2 text-right font-mono text-gray-400">${gross != null ? fmtAmt(gross) : '—'}</td>
+          <td class="px-3 py-2 text-right font-mono text-red-400">${disc != null ? `-${fmtAmt(disc)} (${(discRate*100).toFixed(0)}%)` : '—'}</td>
+          <td class="px-3 py-2 text-right font-mono text-green-700 font-semibold">${net != null ? fmtAmt(net) : '—'}</td>
+        ` : `
+          <td class="px-3 py-2 text-right font-mono ${gross ? 'text-green-700 font-semibold' : 'text-gray-300'}">
+            ${displayAmt}
+          </td>
+        `}
+        <td class="px-3 py-2 text-gray-400 text-xs">${r.notes||''}</td>
+        <td class="px-3 py-2 whitespace-nowrap">
+          <button onclick="openEditModal('${r.id}')"
+            class="text-gray-300 hover:text-blue-500 text-sm transition-colors mr-1" title="修改">✏️</button>
+          <button onclick="deleteRecord('${r.id}')"
+            class="text-gray-300 hover:text-red-500 text-sm transition-colors" title="刪除">✕</button>
+        </td>
+      </tr>`
+  }).join('')
+  document.getElementById('rec-count').textContent = `共 ${allRecords.length} 筆`
+}
+
+function esc(s) {
+  return (s||'').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+}
+
+// ════════════════════════════════════════
+//  STATS
+// ════════════════════════════════════════
+function renderStats() {
+  const qty       = allRecords.reduce((s,r) => s + (r.quantity||0), 0)
+  const skus      = new Set(allRecords.map(r => r.sku).filter(Boolean)).size
+  const isHktv    = isHktvPlat(curPlatform)
+  const isShopify = isShopifyPlat(curPlatform)
+
+  const statEl = (value, label, colorClass) => `
+    <div class="text-center flex-shrink-0">
+      <div class="text-xl font-bold ${colorClass}">${value}</div>
+      <div class="text-xs text-gray-400">${label}</div>
+    </div>`
+
+  let html = statEl(allRecords.length.toLocaleString(), '筆數', 'text-gray-800')
+           + statEl(qty.toLocaleString(), '總銷量', 'text-blue-600')
+
+  if (isHktv) {
+    const gross     = allRecords.reduce((s,r) => s + (parseFloat(r.amount)||0), 0)
+    const rate      = PLATFORM_COMMISSION[curPlatform] || 0
+    const fee       = gross * rate
+    const net       = gross - fee
+    const commLabel = Math.round(rate * 100) + '% 佣金'
+    html += statEl(fmtAmt(gross), '原價 (HKD)', 'text-gray-500')
+    html += statEl('-' + fmtAmt(fee), commLabel, 'text-red-500')
+    html += statEl(fmtAmt(net), '實收 (HKD)', 'text-green-600')
+  } else if (isShopify) {
+    const gross = allRecords.reduce((s,r) => s + (parseFloat(r.amount)||0), 0)
+    const net   = allRecords.reduce((s,r) => s + calcNet(r.amount, r.platform, r.discount_rate), 0)
+    const disc  = gross - net
+    html += statEl(fmtAmt(gross), 'SRP (HKD)', 'text-gray-500')
+    if (disc > 0.005) html += statEl('-' + fmtAmt(disc), '折扣', 'text-red-400')
+    html += statEl(fmtAmt(net), '實收 (HKD)', 'text-green-600')
+  } else {
+    const totalNet = allRecords.reduce((s,r) => s + calcNet(r.amount, r.platform, r.discount_rate), 0)
+    html += statEl(fmtAmt(totalNet), '總金額 (HKD)', 'text-green-600')
+  }
+
+  html += statEl(skus, 'SKU 種類', 'text-purple-600')
+  document.getElementById('stats-bar-inner').innerHTML = html
+}
+
+// ════════════════════════════════════════
+//  PLATFORM CARDS + RANKING
+// ════════════════════════════════════════
+function renderPlatCards() {
+  const byPlat = {}
+  PLATFORMS.forEach(p => { byPlat[p.id] = { orders:0, qty:0, gross:0, net:0 } })
+  allRecords.forEach(r => {
+    if (!byPlat[r.platform]) return
+    byPlat[r.platform].orders++
+    byPlat[r.platform].qty   += (r.quantity || 0)
+    const raw = parseFloat(r.amount) || 0
+    byPlat[r.platform].gross += raw
+    byPlat[r.platform].net   += calcNet(raw, r.platform, r.discount_rate)
+  })
+  const totalNet = Object.values(byPlat).reduce((s,v) => s + v.net, 0)
+
+  document.getElementById('plat-cards').innerHTML = PLATFORMS.map(p => {
+    const d        = byPlat[p.id]
+    const pct      = totalNet ? Math.round(d.net / totalNet * 100) : 0
+    const showFee  = isHktvPlat(p.id)    && d.gross > 0 && d.gross !== d.net
+    const showDisc = isShopifyPlat(p.id) && d.gross > 0 && d.gross !== d.net
+    return `
+      <div class="plat-card bg-white rounded-xl border p-4" onclick="switchPlatform('${p.id}')">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center text-base flex-shrink-0"
+            style="background:${p.color}1a">${p.emoji}</div>
+          <span class="text-xs font-semibold text-gray-700 leading-tight">${p.label}</span>
+        </div>
+        <div class="text-lg font-bold leading-tight" style="color:${p.color}">${fmtAmt(d.net)}</div>
+        ${showFee ? `
+          <div class="text-[10px] text-red-400 mt-0.5">
+            原價 ${fmtAmt(d.gross)} · 佣 ${fmtAmt(d.gross - d.net)}
+          </div>` : ''}
+        ${showDisc ? `
+          <div class="text-[10px] text-red-400 mt-0.5">
+            SRP ${fmtAmt(d.gross)} · 折 ${fmtAmt(d.gross - d.net)}
+          </div>` : ''}
+        <div class="flex gap-2 mt-0.5 text-xs text-gray-400">
+          <span>${d.orders} 筆</span><span>·</span><span>${d.qty} 件</span>
+        </div>
+        <div class="mt-2 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+          <div class="h-full rounded-full" style="width:${pct}%;background:${p.color}"></div>
+        </div>
+        <div class="text-[10px] text-gray-400 mt-1 font-medium">${pct}% 佔比</div>
+      </div>`
+  }).join('')
+
+  const sorted = [...PLATFORMS].sort((a,b) => byPlat[b.id].net - byPlat[a.id].net)
+  document.getElementById('plat-mini').innerHTML = sorted.map((p, i) => {
+    const d   = byPlat[p.id]
+    const pct = totalNet ? Math.round(d.net / totalNet * 100) : 0
+    return `
+      <div class="p-2.5 rounded-lg border cursor-pointer hover:bg-gray-50 transition-colors"
+           onclick="switchPlatform('${p.id}')">
+        <div class="flex items-center justify-between mb-0.5">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] font-bold text-gray-400 w-4">#${i+1}</span>
+            <span class="text-xs font-semibold text-gray-700">${p.emoji} ${p.short}</span>
+          </div>
+          <span class="text-xs font-bold" style="color:${p.color}">${pct}%</span>
+        </div>
+        <div class="flex justify-between items-center text-xs mt-0.5">
+          <span class="font-mono font-semibold" style="color:${p.color}">${fmtAmt(d.net)}</span>
+          <span class="text-gray-400">${d.qty} 件</span>
+        </div>
+        <div class="mt-1.5 h-1 bg-gray-100 rounded-full overflow-hidden">
+          <div class="h-full rounded-full" style="width:${pct}%;background:${p.color}"></div>
+        </div>
+      </div>`
+  }).join('')
+}
+
+// ════════════════════════════════════════
+//  CHARTS
+// ════════════════════════════════════════
+function renderCharts() { renderTrend(); renderPlatChart(); renderSkuChart() }
+
+function renderTrend() {
+  if (curPlatform === 'all') { renderAllTrend(); return }
+
+  const byDate = {}
+  allRecords.forEach(r => {
+    if (!byDate[r.sale_date]) byDate[r.sale_date] = { qty:0, amt:0 }
+    byDate[r.sale_date].qty += (r.quantity||0)
+    byDate[r.sale_date].amt += calcNet(r.amount, curPlatform, r.discount_rate)
+  })
+  const dates = Object.keys(byDate).sort()
+  const color = PLATFORMS.find(p => p.id === curPlatform)?.color || '#3b82f6'
+
+  if (chartTrend) chartTrend.destroy()
+  chartTrend = new Chart(document.getElementById('chart-trend'), {
+    type: 'line',
+    data: {
+      labels: dates,
+      datasets: [
+        {
+          label: (isHktvPlat(curPlatform) || isShopifyPlat(curPlatform)) ? '實收金額 (HKD)' : '銷售金額 (HKD)',
+          data: dates.map(d => byDate[d].amt),
+          borderColor: color, backgroundColor: color + '18',
+          fill: true, tension: 0.4, yAxisID: 'yA',
+          pointRadius: dates.length > 20 ? 2 : 4,
+        },
+        {
+          label: '銷售數量',
+          data: dates.map(d => byDate[d].qty),
+          borderColor: '#9ca3af', borderDash: [4,4],
+          tension: 0.4, yAxisID: 'yQ',
+          pointRadius: dates.length > 20 ? 2 : 4,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode:'index', intersect:false },
+      scales: {
+        yA: { type:'linear', position:'left',
+          ticks:{ callback: v => '$'+v.toLocaleString(), font:{size:10} },
+          grid:{ color:'#f3f4f6' } },
+        yQ: { type:'linear', position:'right',
+          grid:{ drawOnChartArea:false }, ticks:{ font:{size:10} } },
+        x:  { ticks:{ font:{size:10}, maxTicksLimit:16 } }
+      },
+      plugins:{ legend:{ labels:{ font:{size:11}, boxWidth:12 } } }
+    }
+  })
+}
+
+function renderAllTrend() {
+  const byDate = {}
+  allRecords.forEach(r => {
+    if (!byDate[r.sale_date]) byDate[r.sale_date] = {}
+    byDate[r.sale_date][r.platform] =
+      (byDate[r.sale_date][r.platform] || 0) + calcNet(r.amount, r.platform, r.discount_rate)
+  })
+  const dates = Object.keys(byDate).sort()
+
+  if (chartTrend) chartTrend.destroy()
+  chartTrend = new Chart(document.getElementById('chart-trend'), {
+    type: 'bar',
+    data: {
+      labels: dates,
+      datasets: PLATFORMS.map(p => ({
+        label:           p.short,
+        data:            dates.map(d => byDate[d]?.[p.id] || 0),
+        backgroundColor: p.color + 'cc',
+        borderColor:     p.color,
+        borderWidth:     1,
+        stack:           'total',
+      }))
+    },
+    options: {
+      responsive: true,
+      interaction: { mode:'index', intersect:false },
+      scales: {
+        x: { stacked:true, ticks:{ font:{size:10}, maxTicksLimit:16 } },
+        y: { stacked:true,
+          ticks:{ callback: v => '$'+v.toLocaleString(), font:{size:10} },
+          grid:{ color:'#f3f4f6' } }
+      },
+      plugins: {
+        legend: { labels:{ font:{size:10}, boxWidth:10, padding:6 } },
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtAmt(c.raw)}` } }
+      }
+    }
+  })
+}
+
+async function renderPlatChart() {
+  try {
+    const rows = await DB._supabaseFetch('platform_sales', {
+      filter: `?sale_date=gte.${dateFrom}&sale_date=lte.${dateTo}&select=platform,amount,discount_rate`
+    }) || []
+
+    const byPlat = {}
+    rows.forEach(r => {
+      byPlat[r.platform] = (byPlat[r.platform]||0) + calcNet(r.amount, r.platform, r.discount_rate)
+    })
+
+    const labels = PLATFORMS.map(p => p.label)
+    const data   = PLATFORMS.map(p => byPlat[p.id] || 0)
+    const colors = PLATFORMS.map(p => p.color)
+
+    if (chartPlat) chartPlat.destroy()
+    chartPlat = new Chart(document.getElementById('chart-plat'), {
+      type: 'doughnut',
+      data: { labels, datasets:[{ data, backgroundColor:colors, borderWidth:2, borderColor:'#fff' }] },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { position:'bottom', labels:{ font:{size:10}, boxWidth:10, padding:8 } },
+          tooltip: { callbacks:{ label: c => `${c.label}: ${fmtAmt(c.raw)}` } }
+        }
+      }
+    })
+  } catch(e) { console.warn('platform chart error', e) }
+}
+
+function renderSkuChart() {
+  const byQty  = {}
+  const byName = {}
+  allRecords.forEach(r => {
+    if (!r.sku) return
+    byQty[r.sku]  = (byQty[r.sku]||0) + (r.quantity||0)
+    byName[r.sku] = r.product_name_zh || r.sku
+  })
+  const top10  = Object.entries(byQty).sort((a,b) => b[1]-a[1]).slice(0,10)
+  const labels = top10.map(([sku]) => (byName[sku]||sku).slice(0,18))
+  const data   = top10.map(([,v]) => v)
+  const color  = curPlatform === 'all'
+    ? '#6366f1'
+    : (PLATFORMS.find(p => p.id === curPlatform)?.color || '#3b82f6')
+
+  if (chartSku) chartSku.destroy()
+  chartSku = new Chart(document.getElementById('chart-sku'), {
+    type: 'bar',
+    data: { labels, datasets:[{ label:'銷售數量', data, backgroundColor: color+'cc', borderRadius:4 }] },
+    options: {
+      indexAxis:'y', responsive:true,
+      plugins:{ legend:{ display:false } },
+      scales:{
+        x:{ ticks:{ font:{size:10} }, grid:{ color:'#f3f4f6' } },
+        y:{ ticks:{ font:{size:10} } }
+      }
+    }
+  })
+}
+
+// ════════════════════════════════════════
+//  ADD RECORD
+// ════════════════════════════════════════
+async function addRecord() {
+  if (curPlatform === 'all') {
+    showAddMsg('err', '⚠️ 請先點選特定平台 tab 再新增記錄')
+    return
+  }
+  const date   = document.getElementById('f-date').value
+  const sku    = document.getElementById('f-sku').value.trim()
+  const nameZh = document.getElementById('f-name-zh').value.trim()
+  const nameEn = document.getElementById('f-name-en').value.trim()
+  const qty    = parseInt(document.getElementById('f-qty').value) || 1
+  const amount = parseFloat(document.getElementById('f-amount').value) || null
+  const notes  = document.getElementById('f-notes').value.trim()
+
+  const isShopify   = isShopifyPlat(curPlatform)
+  const orderId     = isShopify ? (document.getElementById('f-order-id').value.trim() || null) : null
+  const discRatePct = isShopify ? (parseFloat(document.getElementById('f-discount-rate').value) || 0) : 0
+  const discRate    = discRatePct / 100
+
+  if (!date) { showAddMsg('err', '請填寫日期'); return }
+
+  try {
+    showAddMsg('warn', '儲存中…')
+    await DB._supabaseFetch('platform_sales', {
+      method: 'POST',
+      body: {
+        platform:        curPlatform,
+        sale_date:       date,
+        sku:             sku || null,
+        product_name_zh: nameZh || null,
+        product_name_en: nameEn || null,
+        quantity:        qty,
+        amount:          amount,
+        notes:           notes || null,
+        order_id:        orderId,
+        discount_rate:   discRate,
+      }
+    })
+
+    if (isShopify) {
+      lastOrderInfo = { orderId: orderId || '', discountRate: discRatePct.toString(), date }
+    }
+
+    showAddMsg('ok', '✅ 已新增')
+    ;['f-sku','f-name-zh','f-name-en','f-amount','f-notes'].forEach(id => {
+      document.getElementById(id).value = ''
+    })
+    document.getElementById('f-qty').value = 1
+    document.getElementById('f-commission-info').classList.add('hidden')
+    document.getElementById('f-shopify-info').classList.add('hidden')
+    await loadData()
+  } catch(e) { showAddMsg('err', '❌ ' + e.message) }
+}
+
+function showAddMsg(type, txt) {
+  const el  = document.getElementById('add-msg')
+  const cls = { ok:'text-green-600', warn:'text-amber-600', err:'text-red-600' }[type]
+  el.className   = `text-xs font-semibold ${cls}`
+  el.textContent = txt
+  if (type === 'ok') setTimeout(() => el.textContent = '', 3000)
+}
+
+// ════════════════════════════════════════
+//  DELETE
+// ════════════════════════════════════════
+async function deleteRecord(id) {
+  if (!confirm('確認刪除此記錄？')) return
+  try {
+    await DB._supabaseFetch('platform_sales', {
+      method: 'DELETE',
+      filter: `?id=eq.${encodeURIComponent(id)}`
+    })
+    await loadData()
+  } catch(e) { alert('刪除失敗：' + e.message) }
+}
+
+// ════════════════════════════════════════
+//  ✅ NEW: EDIT MODAL
+// ════════════════════════════════════════
+function openEditModal(id) {
+  const r = allRecords.find(x => x.id === id)
+  if (!r) return
+
+  const platInfo  = PLATFORMS.find(p => p.id === r.platform)
+  const isHktv    = isHktvPlat(r.platform)
+  const isShopify = isShopifyPlat(r.platform)
+
+  // populate hidden + platform label
+  document.getElementById('edit-id').value               = r.id
+  document.getElementById('edit-platform').value         = r.platform
+  document.getElementById('edit-original-discrate').value = r.discount_rate ?? 0
+  document.getElementById('edit-platform-label').textContent =
+    `${platInfo?.emoji || ''} ${platInfo?.label || r.platform}`
+
+  // basic fields
+  document.getElementById('edit-date').value    = r.sale_date || ''
+  document.getElementById('edit-sku').value     = r.sku || ''
+  document.getElementById('edit-name-zh').value = r.product_name_zh || ''
+  document.getElementById('edit-name-en').value = r.product_name_en || ''
+  document.getElementById('edit-qty').value     = r.quantity || 1
+  document.getElementById('edit-amount').value  = r.amount != null ? r.amount : ''
+  document.getElementById('edit-notes').value   = r.notes || ''
+
+  // amount label
+  const lbl = document.getElementById('edit-amount-label')
+  if (isHktv) {
+    const rate = PLATFORM_COMMISSION[r.platform] || 0
+    lbl.textContent = `原價 (HKD)（含 ${Math.round(rate * 100)}% 佣金）`
+  } else if (isShopify) {
+    lbl.textContent = 'SRP (HKD)'
+  } else {
+    lbl.textContent = '金額 (HKD)'
+  }
+
+  // order_id：HKTV + Shopify
+  const orderWrap = document.getElementById('edit-order-wrap')
+  orderWrap.classList.toggle('hidden', !isHktv && !isShopify)
+  if (isHktv || isShopify) {
+    document.getElementById('edit-order-id').value = r.order_id || ''
+  }
+
+  // discount_rate：Shopify only
+  const drWrap = document.getElementById('edit-discrate-wrap')
+  drWrap.classList.toggle('hidden', !isShopify)
+  if (isShopify) {
+    const pct = r.discount_rate != null ? (r.discount_rate * 100).toFixed(1) : ''
+    document.getElementById('edit-discount-rate').value = pct
+  }
+
+  // clear msg
+  const msg = document.getElementById('edit-msg')
+  msg.className   = ''
+  msg.textContent = ''
+
+  document.getElementById('editModal').style.display = 'flex'
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').style.display = 'none'
+}
+
+async function saveEdit() {
+  const id       = document.getElementById('edit-id').value
+  const platform = document.getElementById('edit-platform').value
+  const isHktv   = isHktvPlat(platform)
+  const isShopify = isShopifyPlat(platform)
+
+  const date   = document.getElementById('edit-date').value
+  const sku    = document.getElementById('edit-sku').value.trim()
+  const nameZh = document.getElementById('edit-name-zh').value.trim()
+  const nameEn = document.getElementById('edit-name-en').value.trim()
+  const qty    = parseInt(document.getElementById('edit-qty').value) || 1
+  const amount = parseFloat(document.getElementById('edit-amount').value)
+  const notes  = document.getElementById('edit-notes').value.trim()
+
+  const orderId  = (isHktv || isShopify)
+    ? (document.getElementById('edit-order-id').value.trim() || null)
+    : null
+
+  // discount_rate：Shopify → read input (%) → fraction；其他 → 保留原始值
+  const discRate = isShopify
+    ? (parseFloat(document.getElementById('edit-discount-rate').value) || 0) / 100
+    : parseFloat(document.getElementById('edit-original-discrate').value) || 0
+
+  const msg = document.getElementById('edit-msg')
+  if (!date) {
+    msg.className   = 'text-xs font-semibold text-red-600'
+    msg.textContent = '請填寫日期'
+    return
+  }
+
+  msg.className   = 'text-xs font-semibold text-amber-600'
+  msg.textContent = '儲存中…'
+
+  try {
+    await DB._supabaseFetch('platform_sales', {
+      method: 'PATCH',
+      filter: `?id=eq.${encodeURIComponent(id)}`,
+      body: {
+        sale_date:       date,
+        sku:             sku    || null,
+        product_name_zh: nameZh || null,
+        product_name_en: nameEn || null,
+        quantity:        qty,
+        amount:          isNaN(amount) ? null : amount,
+        notes:           notes || null,
+        order_id:        orderId,
+        discount_rate:   discRate,
+      }
+    })
+    msg.className   = 'text-xs font-semibold text-green-600'
+    msg.textContent = '✅ 已儲存'
+    setTimeout(() => closeEditModal(), 700)
+    await loadData()
+  } catch(e) {
+    msg.className   = 'text-xs font-semibold text-red-600'
+    msg.textContent = '❌ ' + e.message
+  }
+}
+
+// ════════════════════════════════════════
+//  SKU AUTOCOMPLETE
+// ════════════════════════════════════════
+async function loadProducts() {
+  try { products = await DB.getProducts() || [] } catch(e) { products = [] }
+}
+
+let skuAcT = null
+function skuAc(q) {
+  clearTimeout(skuAcT)
+  const dd = document.getElementById('sku-dd')
+  if (q.length < 2) { dd.classList.add('hidden'); return }
+  skuAcT = setTimeout(() => {
+    const ql  = q.toLowerCase()
+    const res = products.filter(p =>
+      (p.sku||'').toLowerCase().includes(ql) ||
+      (p.name_zh||'').toLowerCase().includes(ql) ||
+      (p.name_en||'').toLowerCase().includes(ql)
+    ).slice(0, 8)
+    if (!res.length) { dd.classList.add('hidden'); return }
+    dd.innerHTML = res.map(p => `
+      <div class="px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-gray-50 last:border-0"
+           onclick="selSku('${p.sku}','${(p.name_zh||'').replace(/'/g,"\\'")}','${(p.name_en||'').replace(/'/g,"\\'")}')">
+        <div class="font-mono font-bold text-blue-700">${p.sku}</div>
+        <div class="text-gray-600 truncate text-xs">${p.name_zh||p.name_en||''}</div>
+      </div>`).join('')
+    dd.classList.remove('hidden')
+  }, 200)
+}
+
+function selSku(sku, zh, en) {
+  document.getElementById('f-sku').value     = sku
+  document.getElementById('f-name-zh').value = zh
+  document.getElementById('f-name-en').value = en
+  document.getElementById('sku-dd').classList.add('hidden')
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('#f-sku') && !e.target.closest('#sku-dd'))
+    document.getElementById('sku-dd').classList.add('hidden')
+})
+
+// ════════════════════════════════════════
+//  CSV MODAL
+// ════════════════════════════════════════
+function buildCsvPlatBtns() {
+  document.getElementById('csv-plat-btns').innerHTML = PLATFORMS.map(p => `
+    <button id="csvp-${p.id}"
+      class="text-xs px-3 py-1.5 rounded-lg font-medium border transition-colors ${p.id === csvPlatform ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}"
+      onclick="setCsvPlat('${p.id}')">
+      ${p.emoji} ${p.label}
+    </button>`).join('')
+}
+
+function setCsvPlat(id) {
+  csvPlatform = id
+  buildCsvPlatBtns()
+  const file = document.getElementById('csv-file').files[0]
+  if (file) previewCsv()
+}
+
+function openCsvModal() {
+  document.getElementById('csvModal').style.display = 'flex'
+  document.getElementById('csv-preview-wrap').classList.add('hidden')
+  document.getElementById('csv-prog-wrap').classList.add('hidden')
+  document.getElementById('csv-result').classList.add('hidden')
+  document.getElementById('csv-btn').disabled = true
+  document.getElementById('csv-file').value = ''
+  csvParsed = []
+}
+
+function closeCsvModal() { document.getElementById('csvModal').style.display = 'none' }
+
+function previewCsv() {
+  const file = document.getElementById('csv-file').files[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = e => parseCsvContent(e.target.result)
+  reader.readAsText(file, 'UTF-8')
+}
+
+function detectDelim(firstLine) {
+  const tabs   = (firstLine.match(/\t/g) || []).length
+  const commas = (firstLine.match(/,/g)  || []).length
+  return tabs >= commas ? '\t' : ','
+}
+
+function parseRow(line, delim) {
+  if (delim === '\t') {
+    return line.split('\t').map(c => c.replace(/^"|"$/g, '').trim())
+  }
+  const cells = []; let cur = '', inQ = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (ch === '"') {
+      if (inQ && line[i+1] === '"') { cur += '"'; i++ }
+      else inQ = !inQ
+    } else if (ch === ',' && !inQ) { cells.push(cur.trim()); cur = '' }
+    else cur += ch
+  }
+  cells.push(cur.trim())
+  return cells
+}
+
+function parseCsvContent(text) {
+  const lines = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n').filter(l => l.trim())
+  if (!lines.length) return
+
+  const delim = detectDelim(lines[0])
+  const rows  = lines.map(l => parseRow(l, delim))
+  csvParsed   = []
+
+  const isOriginal = rows.length > 1 &&
+    (rows[0].join(',').includes('HKTVmall') ||
+     rows[0].join(',').includes('Hape') ||
+     rows[0].join(',').includes('Eurekakids') ||
+     rows[0].join(',').includes('Decathlon'))
+
+  if (isOriginal) { parseOriginalFmt(rows) } else { parseSimpleFmt(rows) }
+
+  showCsvPreview(csvParsed.slice(0,5))
+  document.getElementById('csv-row-label').textContent =
+    `共解析 ${csvParsed.length} 筆 · 平台：${PLATFORMS.find(p=>p.id===csvPlatform)?.label}`
+  document.getElementById('csv-preview-wrap').classList.remove('hidden')
+  document.getElementById('csv-btn').disabled = csvParsed.length === 0
+}
+
+function parseOriginalFmt(rows) {
+  const offset = CSV_OFFSET[csvPlatform] ?? 0
+  let lastDate = ''
+  rows.forEach((row, ri) => {
+    if (ri < 2) return
+    const dateCell = (row[offset]   || '').replace(/\n.*/,'').trim()
+    const sku      = (row[offset+1] || '').replace(/\n.*/,'').trim()
+    const nameZh   = (row[offset+2] || '').replace(/\n.*/,'').trim()
+    const nameEn   = (row[offset+3] || '').replace(/\n.*/,'').trim()
+    const qtyRaw   = (row[offset+4] || '').trim()
+    const amtRaw   = (row[offset+5] || '').trim()
+
+    if (dateCell.includes('全月合計') || dateCell.includes('扣除')) return
+    if (nameZh.includes('全月合計') || sku.includes('全月合計')) return
+    if (qtyRaw.match(/^\d+\.$/)) return
+
+    if (dateCell) { const d = parseFlexDate(dateCell); if (d) lastDate = d }
+    if (!lastDate) return
+    if (!sku && !nameZh && !qtyRaw) return
+
+    const qty = parseInt(qtyRaw.replace(/[^\d]/g,'')) || 1
+    const amt = parseFloat(amtRaw.replace(/["，,]/g,'')) || null
+
+    csvParsed.push({
+      platform: csvPlatform, sale_date: lastDate,
+      sku: sku || null, product_name_zh: nameZh || null,
+      product_name_en: nameEn || null, quantity: qty, amount: amt,
+    })
+  })
+}
+
+function parseSimpleFmt(rows) {
+  let lastDate = ''
+  rows.forEach((row, ri) => {
+    if (ri === 0) return
+    const dateRaw = (row[0] || '').trim()
+    const d = parseFlexDate(dateRaw)
+    if (d) lastDate = d
+    if (!lastDate) return
+    const sku    = (row[1] || '').trim()
+    const qtyRaw = (row[4] || '').trim()
+    if (!sku && !qtyRaw) return
+    const amtStr = (row[5] || '').replace(/["'，,]/g, '').trim()
+    csvParsed.push({
+      platform: csvPlatform, sale_date: lastDate,
+      sku: sku || null,
+      product_name_zh: (row[2] || '').trim() || null,
+      product_name_en: (row[3] || '').trim() || null,
+      quantity: parseInt((row[4]||'').replace(/[^\d]/g,'')) || 1,
+      amount: parseFloat(amtStr) || null,
+    })
+  })
+}
+
+function parseFlexDate(s) {
+  if (!s) return null
+  s = s.replace(/\n.*/,'').trim()
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10)
+  const MONTHS = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,
+                  jul:7,aug:8,sep:9,oct:10,nov:11,dec:12}
+  const y = new Date().getFullYear()
+  const m1 = s.match(/^(\d{1,2})\s+([A-Za-z]{3,})$/i)
+  if (m1) {
+    const mo = MONTHS[m1[2].toLowerCase().slice(0,3)]
+    if (mo) return `${y}-${String(mo).padStart(2,'0')}-${String(m1[1]).padStart(2,'0')}`
+  }
+  const m2 = s.match(/^(\d{1,2})-([A-Za-z]{3,})$/i)
+  if (m2) {
+    const mo = MONTHS[m2[2].toLowerCase().slice(0,3)]
+    if (mo) return `${y}-${String(mo).padStart(2,'0')}-${String(m2[1]).padStart(2,'0')}`
+  }
+  return null
+}
+
+function showCsvPreview(rows) {
+  const tbl = document.getElementById('csv-preview-tbl')
+  if (!rows.length) {
+    tbl.innerHTML = '<tr><td class="p-3 text-gray-400 text-xs text-center">沒有可導入的數據</td></tr>'
+    return
+  }
+  tbl.innerHTML = `
+    <thead class="bg-gray-50"><tr>
+      <th class="px-3 py-2 text-left text-xs text-gray-500 font-semibold">日期</th>
+      <th class="px-3 py-2 text-left text-xs text-gray-500 font-semibold">SKU</th>
+      <th class="px-3 py-2 text-left text-xs text-gray-500 font-semibold">中文名稱</th>
+      <th class="px-3 py-2 text-center text-xs text-gray-500 font-semibold">數量</th>
+      <th class="px-3 py-2 text-right text-xs text-gray-500 font-semibold">金額</th>
+    </tr></thead>
+    <tbody>
+      ${rows.map(r => `
+        <tr class="border-t border-gray-100">
+          <td class="px-3 py-1.5 text-xs">${r.sale_date}</td>
+          <td class="px-3 py-1.5 text-xs font-mono text-blue-700 font-bold">${r.sku||'—'}</td>
+          <td class="px-3 py-1.5 text-xs">${r.product_name_zh||'—'}</td>
+          <td class="px-3 py-1.5 text-xs text-center font-bold">${r.quantity}</td>
+          <td class="px-3 py-1.5 text-xs text-right">${r.amount ? fmtAmt(r.amount) : '—'}</td>
+        </tr>`).join('')}
+    </tbody>`
+}
+
+async function importCsv() {
+  if (!csvParsed.length) return
+  const btn = document.getElementById('csv-btn')
+  btn.disabled = true
+  document.getElementById('csv-prog-wrap').classList.remove('hidden')
+  document.getElementById('csv-result').classList.add('hidden')
+
+  const BATCH = 50
+  let ok = 0, fail = 0
+
+  for (let i = 0; i < csvParsed.length; i += BATCH) {
+    const batch = csvParsed.slice(i, i + BATCH)
+    try {
+      await DB._supabaseFetch('platform_sales', { method:'POST', body:batch })
+      ok += batch.length
+    } catch(e) { fail += batch.length; console.error('batch error', e) }
+    const pct = Math.round(Math.min(i+BATCH, csvParsed.length) / csvParsed.length * 100)
+    document.getElementById('csv-prog-bar').style.width = pct + '%'
+    document.getElementById('csv-prog-pct').textContent = pct + '%'
+    document.getElementById('csv-prog-txt').textContent =
+      `已處理 ${Math.min(i+BATCH, csvParsed.length)} / ${csvParsed.length}`
+    await new Promise(r => setTimeout(r, 30))
+  }
+
+  const res = document.getElementById('csv-result')
+  res.classList.remove('hidden')
+  if (!fail) {
+    res.className   = 'text-xs rounded-lg px-4 py-3 bg-green-50 text-green-700 border border-green-200 font-semibold'
+    res.textContent = `✅ 成功導入 ${ok} 筆記錄`
+  } else {
+    res.className   = 'text-xs rounded-lg px-4 py-3 bg-amber-50 text-amber-700 border border-amber-200 font-semibold'
+    res.textContent = `⚠️ 成功 ${ok} 筆，失敗 ${fail} 筆`
+  }
+  btn.disabled = false
+  await loadData()
+}
+
+function downloadTemplate() {
+  const header  = 'sale_date,sku,product_name_zh,product_name_en,qty,amount_hkd'
+  const samples = [
+    '2026-10-01,E0001,產品中文名稱,Product Name En,1,100.00',
+    '2026-10-02,E0002,另一產品,Another Product,2,200.00',
+  ]
+  const csv  = [header, ...samples].join('\n')
+  const blob = new Blob(['\uFEFF' + csv], { type:'text/csv;charset=utf-8;' })
+  const url  = URL.createObjectURL(blob)
+  const a    = document.createElement('a')
+  a.href = url; a.download = 'platform_sales_template.csv'; a.click()
+  URL.revokeObjectURL(url)
+}
+
+// ════════════════════════════════════════
+//  SELECTION + EXPORT TO INVOICE
+// ════════════════════════════════════════
+function toggleRow(cb) {
+  const { id, sku, qty, zh, en, platform, amount, discrate } = cb.dataset
+  if (cb.checked) {
+    selectedRecords.set(id, {
+      sku,
+      qty:      parseInt(qty)       || 0,
+      nameZh:   zh,
+      nameEn:   en,
+      platform,
+      amount:   parseFloat(amount)  || 0,
+      discrate: parseFloat(discrate)|| 0,
+    })
+  } else {
+    selectedRecords.delete(id)
+  }
+  const tr = cb.closest('tr')
+  if (tr) tr.style.background = cb.checked ? '#eff6ff' : ''
+  updateSelectionBar()
+  syncSelectAll()
+}
+
+function toggleSelectAll(cb) {
+  document.querySelectorAll('.row-cb').forEach(rowCb => {
+    rowCb.checked = cb.checked
+    const { id, sku, qty, zh, en, platform, amount, discrate } = rowCb.dataset
+    if (cb.checked) {
+      selectedRecords.set(id, {
+        sku,
+        qty:      parseInt(qty)       || 0,
+        nameZh:   zh,
+        nameEn:   en,
+        platform,
+        amount:   parseFloat(amount)  || 0,
+        discrate: parseFloat(discrate)|| 0,
+      })
+    } else {
+      selectedRecords.delete(id)
+    }
+    const tr = rowCb.closest('tr')
+    if (tr) tr.style.background = cb.checked ? '#eff6ff' : ''
+  })
+  updateSelectionBar()
+}
+
+function syncSelectAll() {
+  const allCb = document.getElementById('sel-all-cb')
+  if (!allCb) return
+  const rowCbs       = [...document.querySelectorAll('.row-cb')]
+  const checkedCount = rowCbs.filter(cb => cb.checked).length
+  allCb.indeterminate = checkedCount > 0 && checkedCount < rowCbs.length
+  allCb.checked       = rowCbs.length > 0 && checkedCount === rowCbs.length
+}
+
+function updateSelectionBar() {
+  const bar   = document.getElementById('sel-bar')
+  const count = selectedRecords.size
+  if (!count) { bar?.classList.add('hidden'); return }
+  bar?.classList.remove('hidden')
+
+  document.getElementById('sel-bar-count').textContent = `已選 ${count} 行`
+
+  const values = [...selectedRecords.values()]
+
+  // SKU preview
+  const skus    = values.map(r => r.sku).filter(Boolean)
+  const uniq    = [...new Set(skus)]
+  const preview = uniq.slice(0, 4).join('、') + (uniq.length > 4 ? ` …共 ${uniq.length} 個 SKU` : `　${uniq.length} 個 SKU`)
+  document.getElementById('sel-bar-info').textContent = preview
+
+  // ✅ 總銷售件數
+  const totalQty = values.reduce((s, r) => s + r.qty, 0)
+  document.getElementById('sel-bar-qty').textContent = `${totalQty} 件`
+
+  // ✅ 原價合計
+  const totalGross = values.reduce((s, r) => s + r.amount, 0)
+  document.getElementById('sel-bar-gross').textContent = `原價 ${fmtAmt(totalGross)}`
+
+  // ✅ 實收合計（按各行平台 + discrate 計算）
+  const totalNet = values.reduce((s, r) => s + calcNet(r.amount, r.platform, r.discrate), 0)
+  document.getElementById('sel-bar-net').textContent = `實收 ${fmtAmt(totalNet)}`
+}
+
+function clearSelection() {
+  selectedRecords.clear()
+  document.querySelectorAll('.row-cb').forEach(cb => {
+    cb.checked = false
+    const tr = cb.closest('tr')
+    if (tr) tr.style.background = ''
+  })
+  const allCb = document.getElementById('sel-all-cb')
+  if (allCb) { allCb.checked = false; allCb.indeterminate = false }
+  updateSelectionBar()
+}
+
+function exportToInvoice() {
+  const lines = [...selectedRecords.values()]
+    .filter(r => r.sku)
+    .map(r => ({ sku: r.sku, qty: r.qty, name_en: r.nameEn, name_zh: r.nameZh }))
+  if (!lines.length) { alert('所選行沒有 SKU，無法導入'); return }
+  sessionStorage.setItem('invoice_import_lines', JSON.stringify(lines))
+  window.open('../DocumentTemplate/Invoice.html', '_blank')
+}
+
+// ════════════════════════════════════════
+//  SHOPIFY CSV IMPORT
+// ════════════════════════════════════════
+const SHOPIFY_PLATS = [
+  { id: 'shopify_ricoutlet',  label: 'Shopify Ricoutlet',  emoji: '💻', color: '#f59e0b' },
+  { id: 'shopify_eurekakids', label: 'Shopify Eurekakids', emoji: '🧸', color: '#10b981' },
+]
+let shopifyPlatform = 'shopify_ricoutlet'
+let shopifyParsed   = []
+let shopifySkipped  = 0
+
+function buildShopifyPlatBtns() {
+  document.getElementById('shpfy-plat-btns').innerHTML = SHOPIFY_PLATS.map(p => {
+    const active = p.id === shopifyPlatform
+    return `<button
+      onclick="setShopifyPlat('${p.id}')"
+      style="${active ? `background:${p.color};border-color:${p.color};color:#fff` : ''}"
+      class="text-xs px-4 py-2 rounded-lg font-medium border transition-colors ${active ? '' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}">
+      ${p.emoji} ${p.label}
+    </button>`
+  }).join('')
+}
+
+function setShopifyPlat(id) {
+  shopifyPlatform = id
+  buildShopifyPlatBtns()
+  const file = document.getElementById('shpfy-file').files[0]
+  if (file) previewShopifyCsv()
+}
+
+function openShopifyModal() {
+  document.getElementById('shopifyModal').style.display = 'flex'
+  document.getElementById('shpfy-preview-wrap').classList.add('hidden')
+  document.getElementById('shpfy-prog-wrap').classList.add('hidden')
+  document.getElementById('shpfy-result').classList.add('hidden')
+  document.getElementById('shpfy-import-btn').disabled = true
+  document.getElementById('shpfy-file').value = ''
+  shopifyParsed  = []
+  shopifySkipped = 0
+  buildShopifyPlatBtns()
+}
+
+function closeShopifyModal() { document.getElementById('shopifyModal').style.display = 'none' }
+
+function previewShopifyCsv() {
+  const file = document.getElementById('shpfy-file').files[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = e => {
+    const { rows, skipped } = parseShopifyCsv(e.target.result, shopifyPlatform)
+    shopifyParsed  = rows
+    shopifySkipped = skipped
+    showShopifyPreview(shopifyParsed.slice(0, 5))
+    const platLabel = SHOPIFY_PLATS.find(p => p.id === shopifyPlatform)?.label || ''
+    document.getElementById('shpfy-row-label').textContent =
+      `共解析 ${shopifyParsed.length} 筆 · ${platLabel}` +
+      (skipped ? `　⚠️ 已跳過 ${skipped} 個退款訂單` : '')
+    document.getElementById('shpfy-preview-wrap').classList.remove('hidden')
+    document.getElementById('shpfy-import-btn').disabled = shopifyParsed.length === 0
+  }
+  reader.readAsText(file, 'UTF-8')
+}
+
+function parseShopifyCsv(text, platform) {
+  text = text.replace(/^\uFEFF/, '')
+  const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+    .split('\n').filter(l => l.trim())
+  if (lines.length < 2) return { rows: [], skipped: 0 }
+
+  const headers = parseRow(lines[0], ',')
+  const col     = name => headers.findIndex(h => h.trim() === name)
+
+  const C = {
+    orderName:       col('Name'),
+    financialStatus: col('Financial Status'),
+    subtotal:        col('Subtotal'),
+    discountAmount:  col('Discount Amount'),
+    shipping:        col('Shipping'),
+    createdAt:       col('Created at'),
+    lineQty:         col('Lineitem quantity'),
+    lineName:        col('Lineitem name'),
+    linePrice:       col('Lineitem price'),
+    lineSku:         col('Lineitem sku'),
+  }
+
+  const orderMeta  = {}
+  const orderItems = {}
+
+  lines.slice(1).forEach(line => {
+    const row       = parseRow(line, ',')
+    const orderName = (row[C.orderName] || '').trim()
+    if (!orderName) return
+
+    const fs = (row[C.financialStatus] || '').trim()
+    if (fs) {
+      orderMeta[orderName] = {
+        financialStatus: fs,
+        subtotal:        parseFloat(row[C.subtotal])       || 0,
+        discountAmount:  parseFloat(row[C.discountAmount]) || 0,
+        shipping:        parseFloat(row[C.shipping])       || 0,
+        createdAt:       (row[C.createdAt] || '').trim(),
+      }
+      if (!orderItems[orderName]) orderItems[orderName] = []
+    }
+
+    const qty   = parseInt(row[C.lineQty])     || 0
+    const name  = (row[C.lineName]  || '').trim()
+    const price = parseFloat(row[C.linePrice]) || 0
+    const sku   = (row[C.lineSku]   || '').trim()
+
+    if (qty > 0 && name) {
+      if (!orderItems[orderName]) orderItems[orderName] = []
+      orderItems[orderName].push({ sku, name, price, qty })
+    }
+  })
+
+  const rows  = []
+  let skipped = 0
+
+  Object.entries(orderMeta).forEach(([orderName, meta]) => {
+    if (meta.financialStatus === 'refunded') { skipped++; return }
+
+    const items    = orderItems[orderName] || []
+    const discRate = meta.subtotal > 0
+      ? Math.round(meta.discountAmount / meta.subtotal * 10000) / 10000
+      : 0
+    const saleDate = meta.createdAt ? meta.createdAt.slice(0, 10) : ''
+
+    items.forEach(item => {
+      const sep    = item.name.indexOf('｜')
+      const nameEn = sep >= 0 ? item.name.slice(0, sep).trim() : item.name.trim()
+      const nameZh = sep >= 0 ? extractZhName(item.name.slice(sep + 1)) : ''
+      rows.push({
+        platform,
+        sale_date:       saleDate,
+        sku:             item.sku  || null,
+        product_name_en: nameEn   || null,
+        product_name_zh: nameZh   || null,
+        quantity:        item.qty,
+        amount:          item.price * item.qty,
+        discount_rate:   discRate,
+        order_id:        orderName,
+        notes:           null,
+      })
+    })
+
+    if (meta.shipping > 0) {
+      rows.push({
+        platform,
+        sale_date:       saleDate,
+        sku:             '_SHIPPING',
+        product_name_en: null,
+        product_name_zh: '運費',
+        quantity:        1,
+        amount:          meta.shipping,
+        discount_rate:   0,
+        order_id:        orderName,
+        notes:           null,
+      })
+    }
+  })
+
+  return { rows, skipped }
+}
+
+function extractZhName(s) {
+  if (!s) return ''
+  s = s.trim()
+  const m = s.match(/[\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2a6df}]/u)
+  if (!m) return s
+  return s.slice(s.indexOf(m[0])).trim()
+}
+
+function showShopifyPreview(rows) {
+  const tbl = document.getElementById('shpfy-preview-tbl')
+  if (!rows.length) {
+    tbl.innerHTML = '<tr><td class="p-3 text-gray-400 text-xs text-center">沒有可導入的數據</td></tr>'
+    return
+  }
+  tbl.innerHTML = `
+    <thead class="bg-gray-50"><tr>
+      <th class="px-3 py-2 text-left text-xs text-gray-500 font-semibold whitespace-nowrap">訂單#</th>
+      <th class="px-3 py-2 text-left text-xs text-gray-500 font-semibold">日期</th>
+      <th class="px-3 py-2 text-left text-xs text-gray-500 font-semibold">SKU</th>
+      <th class="px-3 py-2 text-left text-xs text-gray-500 font-semibold">中文名稱</th>
+      <th class="px-3 py-2 text-center text-xs text-gray-500 font-semibold">數量</th>
+      <th class="px-3 py-2 text-right text-xs text-gray-500 font-semibold">SRP</th>
+      <th class="px-3 py-2 text-right text-xs text-gray-500 font-semibold">折扣率</th>
+      <th class="px-3 py-2 text-right text-xs text-gray-500 font-semibold">實收</th>
+    </tr></thead>
+    <tbody>
+      ${rows.map(r => {
+        const net = r.amount * (1 - (r.discount_rate || 0))
+        return `<tr class="border-t border-gray-100">
+          <td class="px-3 py-1.5 text-xs font-mono text-gray-400">${r.order_id || '—'}</td>
+          <td class="px-3 py-1.5 text-xs">${r.sale_date}</td>
+          <td class="px-3 py-1.5 text-xs font-mono text-blue-700 font-bold">${r.sku || '—'}</td>
+          <td class="px-3 py-1.5 text-xs max-w-[120px] truncate">${r.product_name_zh || '—'}</td>
+          <td class="px-3 py-1.5 text-xs text-center font-bold">${r.quantity}</td>
+          <td class="px-3 py-1.5 text-xs text-right text-gray-400">${fmtAmt(r.amount)}</td>
+          <td class="px-3 py-1.5 text-xs text-right text-red-400">
+            ${r.discount_rate > 0 ? (r.discount_rate * 100).toFixed(1) + '%' : '—'}
+          </td>
+          <td class="px-3 py-1.5 text-xs text-right text-green-700 font-semibold">${fmtAmt(net)}</td>
+        </tr>`
+      }).join('')}
+    </tbody>`
+}
+
+async function importShopifyCsv() {
+  if (!shopifyParsed.length) return
+  const btn = document.getElementById('shpfy-import-btn')
+  btn.disabled = true
+  document.getElementById('shpfy-prog-wrap').classList.remove('hidden')
+  document.getElementById('shpfy-result').classList.add('hidden')
+
+  const BATCH = 50
+  let ok = 0, fail = 0
+
+  for (let i = 0; i < shopifyParsed.length; i += BATCH) {
+    const batch = shopifyParsed.slice(i, i + BATCH)
+    try {
+      await DB._supabaseFetch('platform_sales', {
+        method: 'POST',
+        upsert: true,
+        filter: '?on_conflict=order_id,platform,sku',
+        body:   batch,
+      })
+      ok += batch.length
+    } catch(e) { fail += batch.length; console.error('shopify import error', e) }
+    const pct = Math.round(Math.min(i + BATCH, shopifyParsed.length) / shopifyParsed.length * 100)
+    document.getElementById('shpfy-prog-bar').style.width = pct + '%'
+    document.getElementById('shpfy-prog-pct').textContent = pct + '%'
+    document.getElementById('shpfy-prog-txt').textContent =
+      `已處理 ${Math.min(i + BATCH, shopifyParsed.length)} / ${shopifyParsed.length}`
+    await new Promise(r => setTimeout(r, 30))
+  }
+
+  const res = document.getElementById('shpfy-result')
+  res.classList.remove('hidden')
+  if (!fail) {
+    res.className   = 'text-xs rounded-lg px-4 py-3 bg-green-50 text-green-700 border border-green-200 font-semibold'
+    res.textContent = `✅ 成功導入 ${ok} 筆記錄` + (shopifySkipped ? `　（已自動跳過 ${shopifySkipped} 個退款訂單）` : '')
+  } else {
+    res.className   = 'text-xs rounded-lg px-4 py-3 bg-amber-50 text-amber-700 border border-amber-200 font-semibold'
+    res.textContent = `⚠️ 成功 ${ok} 筆，失敗 ${fail} 筆`
+  }
+  btn.disabled = false
+  await loadData()
+}
+
+// ════════════════════════════════════════
+//  HKTV IMPORT
+// ════════════════════════════════════════
+let hktvParsed  = []
+let hktvSkipped = 0
+
+function openHktvModal() {
+  document.getElementById('hktvModal').style.display = 'flex'
+  document.getElementById('hktv-preview-wrap').classList.add('hidden')
+  document.getElementById('hktv-prog-wrap').classList.add('hidden')
+  document.getElementById('hktv-result').classList.add('hidden')
+  document.getElementById('hktv-import-btn').disabled = true
+  document.getElementById('hktv-file-input').value = ''
+  hktvParsed  = []
+  hktvSkipped = 0
+}
+
+function closeHktvModal() { document.getElementById('hktvModal').style.display = 'none' }
+
+async function previewHktvXlsx() {
+  const file = document.getElementById('hktv-file-input').files[0]
+  if (!file) return
+  const buf  = await file.arrayBuffer()
+  const wb   = XLSX.read(buf, { type: 'array' })
+  const ws   = wb.Sheets[wb.SheetNames[0]]
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' })
+  parseHktvXlsx(rows)
+  showHktvPreview()
+}
+
+function parseHktvXlsx(rows) {
+  hktvParsed  = []
+  hktvSkipped = 0
+
+  const storeId      = String(rows[2]?.[1] || '').trim()
+  const PLATFORM_MAP = { 'H0159001': 'hktv_hape', 'B2030001': 'hktv_ricoutlet' }
+  const manualStore  = document.querySelector('input[name="hktvStore"]:checked')?.value || 'hktv_hape'
+  const platform     = PLATFORM_MAP[storeId] || manualStore
+
+  let dataStart = -1
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i].some(c => String(c).trim() === 'Order ID')) {
+      dataStart = i + 1; break
+    }
+  }
+  if (dataStart === -1) { alert('找不到 Order ID 欄，請確認 HKTV 日報格式'); return }
+
+  const C = {
+    ORDER_ID: 3, DATE: 6,
+    SKU: 17, NAME_EN: 20, NAME_ZH: 21,
+    QTY: 23, UNIT: 24, DISC: 25, TOTAL: 26, STATUS: 27,
+  }
+  const clean = s => String(s || '').trim().replace(/\s*\(\s*\)\s*$/, '')
+
+  for (let i = dataStart; i < rows.length; i++) {
+    const r = rows[i]
+    if (!r[C.ORDER_ID]) continue
+
+    const status = String(r[C.STATUS] || '').trim().toUpperCase()
+    if (status && status !== 'CONFIRMED') { hktvSkipped++; continue }
+
+    const rawDate  = r[C.DATE]
+    const saleDate = typeof rawDate === 'number'
+      ? new Date((rawDate - 25569) * 86400000).toISOString().slice(0, 10)
+      : String(rawDate).trim().slice(0, 10)
+
+    const unitPrice = parseFloat(r[C.UNIT])  || 0
+    const qty       = parseFloat(r[C.QTY])   || 0
+    const discount  = Math.abs(parseFloat(r[C.DISC])  || 0)
+    const total     = parseFloat(r[C.TOTAL]) || 0
+    const discRate  = unitPrice * qty > 0
+      ? parseFloat((discount / (unitPrice * qty) * 100).toFixed(2)) : 0
+
+    hktvParsed.push({
+      platform,
+      sale_date:       saleDate,
+      sku:             String(r[C.SKU]).trim() || null,
+      product_name_en: clean(r[C.NAME_EN]) || null,
+      product_name_zh: clean(r[C.NAME_ZH]) || null,
+      quantity:        qty,
+      amount:          total,
+      discount_rate:   discRate,
+      order_id:        String(r[C.ORDER_ID]).trim(),
+      notes:           null,
+    })
+  }
+}
+
+function showHktvPreview() {
+  const wrap  = document.getElementById('hktv-preview-wrap')
+  const info  = document.getElementById('hktv-preview-info')
+  const tbody = document.getElementById('hktv-preview-tbody')
+  const btn   = document.getElementById('hktv-import-btn')
+
+  if (!hktvParsed.length) { wrap.classList.add('hidden'); return }
+
+  info.textContent = `共 ${hktvParsed.length} 筆　平台：${hktvParsed[0]?.platform}` +
+    (hktvSkipped ? `　（跳過非 CONFIRMED ${hktvSkipped} 筆）` : '')
+
+  tbody.innerHTML = hktvParsed.slice(0, 5).map(r => `
+    <tr class="border-b text-xs">
+      <td class="py-1 px-2">${r.order_id}</td>
+      <td class="py-1 px-2">${r.sale_date}</td>
+      <td class="py-1 px-2">${r.sku || '—'}</td>
+      <td class="py-1 px-2">${r.product_name_zh || r.product_name_en || '—'}</td>
+      <td class="py-1 px-2 text-right">${r.quantity}</td>
+      <td class="py-1 px-2 text-right">${r.amount.toFixed(1)}</td>
+    </tr>`).join('')
+
+  if (hktvParsed.length > 5) {
+    tbody.innerHTML += `
+      <tr><td colspan="6" class="text-xs text-center text-gray-400 py-1">
+        … 另 ${hktvParsed.length - 5} 筆
+      </td></tr>`
+  }
+
+  wrap.classList.remove('hidden')
+  btn.disabled = false
+  document.getElementById('hktv-result').classList.add('hidden')
+}
+
+async function importHktvData() {
+  if (!hktvParsed.length) return
+  const btn = document.getElementById('hktv-import-btn')
+  btn.disabled = true
+  document.getElementById('hktv-prog-wrap').classList.remove('hidden')
+  document.getElementById('hktv-result').classList.add('hidden')
+
+  const BATCH = 50
+  let ok = 0, fail = 0
+
+  for (let i = 0; i < hktvParsed.length; i += BATCH) {
+    const batch = hktvParsed.slice(i, i + BATCH)
+    try {
+      await DB._supabaseFetch('platform_sales', {
+        method : 'POST',
+        upsert : true,
+        filter : '?on_conflict=order_id,platform,sku',
+        body   : batch,
+      })
+      ok += batch.length
+    } catch (e) { fail += batch.length; console.error('hktv import error', e) }
+
+    const done = Math.min(i + BATCH, hktvParsed.length)
+    const pct  = Math.round(done / hktvParsed.length * 100)
+    document.getElementById('hktv-prog-bar').style.width = pct + '%'
+    document.getElementById('hktv-prog-pct').textContent = pct + '%'
+    document.getElementById('hktv-prog-txt').textContent = `已處理 ${done} / ${hktvParsed.length}`
+    await new Promise(r => setTimeout(r, 30))
+  }
+
+  const res = document.getElementById('hktv-result')
+  res.classList.remove('hidden')
+  if (!fail) {
+    res.className   = 'text-xs rounded-lg px-4 py-3 bg-green-50 text-green-700 border border-green-200 font-semibold'
+    res.textContent = `✅ 成功導入 ${ok} 筆　平台：${hktvParsed[0]?.platform}` +
+      (hktvSkipped ? `　（跳過 ${hktvSkipped} 筆非 CONFIRMED）` : '')
+  } else {
+    res.className   = 'text-xs rounded-lg px-4 py-3 bg-amber-50 text-amber-700 border border-amber-200 font-semibold'
+    res.textContent = `⚠️ 成功 ${ok} 筆，失敗 ${fail} 筆`
+  }
+  btn.disabled = false
+  await loadData()
+}
+</script>
+
+<!-- ✅ SELECTION BAR（更新：加入件數 / 原價 / 實收） -->
+<div id="sel-bar"
+  class="hidden fixed bottom-0 left-0 right-0 z-50 bg-blue-700 text-white
+         shadow-2xl px-6 py-3 flex items-center justify-between">
+  <div class="flex items-center gap-3 flex-wrap">
+    <span class="text-sm font-bold" id="sel-bar-count"></span>
+    <span class="text-xs text-blue-200 font-mono" id="sel-bar-info"></span>
+    <span class="text-xs text-blue-200 border-l border-blue-500 pl-3 font-mono" id="sel-bar-qty"></span>
+    <span class="text-xs text-blue-300 border-l border-blue-500 pl-3 font-mono" id="sel-bar-gross"></span>
+    <span class="text-xs text-yellow-300 font-bold font-mono border-l border-blue-500 pl-3" id="sel-bar-net"></span>
+  </div>
+  <div class="flex gap-2 flex-shrink-0">
+    <button onclick="clearSelection()"
+      class="text-xs border border-white/30 rounded-lg px-3 py-1.5 hover:bg-blue-600 transition-colors">
+      ✕ 取消選擇
+    </button>
+    <button onclick="exportToInvoice()"
+      class="text-xs bg-white text-blue-700 font-bold rounded-lg px-4 py-1.5 hover:bg-blue-50 transition-colors">
+      📋 導入至 Invoice
+    </button>
+  </div>
+</div>
+
+</body>
+</html>
