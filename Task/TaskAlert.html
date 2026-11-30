@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>任務提示</title>
+<script src="db.js"></script>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;font-family:-apple-system,"Microsoft JhengHei","Noto Sans TC",sans-serif;background:#f4f5f7;color:#222}
@@ -13,21 +14,16 @@ button.danger{background:#dc2626;color:#fff}
 button:disabled{opacity:.35;cursor:not-allowed}
 input,select,textarea{padding:9px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:14px;background:#fff;width:100%;font-family:inherit}
 textarea{resize:vertical;min-height:68px}
-
 header{background:#1f2937;color:#fff;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 header h1{margin:0;font-size:18px}
 .status{font-size:13px;color:#9ca3af}
 .wrap{max-width:900px;margin:0 auto;padding:12px;display:grid;gap:12px}
 .panel{background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .panel h2{margin:0 0 12px;font-size:15px;color:#374151}
-
 .tabs{display:flex;gap:6px}
 .tabs button{background:#e5e7eb;color:#222;flex:1;min-height:36px;font-size:13px}
 .tabs button.active{background:#2563eb;color:#fff}
-
-/* stats */
 .stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
-/* [FIX] narrow screen */
 @media(max-width:360px){.stats-row{grid-template-columns:1fr 1fr}}
 .stat-card{background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 14px;text-align:center}
 .stat-value{font-size:26px;font-weight:700;color:#222;line-height:1}
@@ -35,11 +31,9 @@ header h1{margin:0;font-size:18px}
 .stat-card.danger .stat-value{color:#dc2626}
 .stat-card.warning .stat-value{color:#d97706}
 .stat-card.success .stat-value{color:#16a34a}
-
 .filter-row{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .filter-tab{padding:5px 14px;border-radius:20px;border:1px solid #e5e7eb;font-size:12px;cursor:pointer;background:#fff;color:#6b7280;min-height:30px;transition:all .15s}
 .filter-tab.active{background:#2563eb;color:#fff;border-color:#2563eb}
-
 .task-card{background:#fff;border:1px solid #e5e7eb;border-left:3px solid #e5e7eb;border-radius:8px;padding:10px 12px;margin-bottom:6px;display:flex;align-items:flex-start;gap:10px;transition:box-shadow .15s}
 .task-card:hover{box-shadow:0 2px 6px rgba(0,0,0,.08)}
 .task-card.done{opacity:.45}
@@ -68,7 +62,6 @@ header h1{margin:0;font-size:18px}
 .btn-icon{width:30px;height:30px;border-radius:6px;border:none;background:none;cursor:pointer;color:#9ca3af;font-size:14px;display:flex;align-items:center;justify-content:center;min-height:30px;padding:0;transition:all .15s}
 .btn-icon:hover{background:#f3f4f6;color:#374151}
 .btn-icon.del:hover{background:#fee2e2;color:#dc2626}
-
 .project-card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:8px;overflow:hidden}
 .project-header{padding:12px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;transition:background .15s}
 .project-header:hover{background:#f9fafb}
@@ -84,12 +77,9 @@ header h1{margin:0;font-size:18px}
 .project-body{display:none;padding:12px 14px 14px;border-top:1px solid #f3f4f6}
 .project-card.expanded .project-body{display:block}
 .proj-desc{font-size:13px;color:#6b7280;line-height:1.65;margin-bottom:14px}
-
-/* [NEW] status buttons row */
 .status-btns{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:14px}
 .status-btn{padding:3px 10px;min-height:26px;font-size:12px}
 .status-btn.cur{background:#2563eb;color:#fff}
-
 .prog-wrap{display:flex;align-items:center;gap:10px;margin:6px 0 10px}
 .prog-bar{flex:1;height:7px;background:#e5e7eb;border-radius:4px;overflow:hidden}
 .prog-fill{height:100%;background:#16a34a;border-radius:4px;transition:width .4s ease}
@@ -97,7 +87,6 @@ header h1{margin:0;font-size:18px}
 .prog-fill.zero{background:#e5e7eb}
 .prog-text{font-size:12px;color:#6b7280;white-space:nowrap;min-width:64px;text-align:right;font-weight:600}
 .section-label{font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:.8px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:6px}
-
 .milestone-list{margin-bottom:8px}
 .milestone-item{display:flex;align-items:flex-start;gap:8px;padding:7px 4px;border-bottom:1px solid #f9fafb}
 .milestone-item:last-child{border-bottom:none}
@@ -115,7 +104,6 @@ header h1{margin:0;font-size:18px}
 .ms-inp-title{flex:2;min-width:130px}
 .ms-inp-date{flex:1;min-width:130px}
 .ms-add-btn{padding:0 12px;min-height:34px;font-size:13px;white-space:nowrap;flex-shrink:0}
-
 .section-divider{border:none;border-top:1px solid #f3f4f6;margin:14px 0}
 .comment-item{display:flex;gap:8px;margin-bottom:8px}
 .comment-avatar{width:26px;height:26px;border-radius:50%;background:#eff6ff;color:#2563eb;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
@@ -127,14 +115,13 @@ header h1{margin:0;font-size:18px}
 .comment-input-row{display:flex;gap:6px;margin-top:10px}
 .comment-input{flex:1}
 .btn-send{padding:0 14px;min-height:38px;font-size:13px;white-space:nowrap;flex-shrink:0}
-
 .empty-state{text-align:center;padding:40px 20px;color:#9ca3af}
 .empty-icon{font-size:36px;margin-bottom:10px}
 .empty-text{font-size:13px}
 .loading{text-align:center;padding:16px;color:#9ca3af;font-size:13px}
 .dim{color:#9ca3af;font-size:12px}
 .sw-badge{display:inline-flex;align-items:center;justify-content:center;background:#dc2626;color:#fff;font-size:9px;font-weight:700;min-width:16px;height:16px;border-radius:8px;padding:0 3px;margin-left:3px;vertical-align:middle}
-
+.demo-bar{background:#d97706;color:#fff;text-align:center;font-size:12px;padding:5px;letter-spacing:.3px}
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:9999}
 .modal-backdrop.open{display:flex}
 .modal{background:#fff;border-radius:12px;width:480px;max-width:95vw;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.18)}
@@ -147,7 +134,6 @@ header h1{margin:0;font-size:18px}
 .field label{display:block;font-size:12px;color:#6b7280;margin-bottom:4px;font-weight:600}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(max-width:600px){.grid2{grid-template-columns:1fr}}
-
 #logTable{width:100%;border-collapse:collapse;font-size:13px}
 #logTable th,#logTable td{padding:7px 8px;border-bottom:1px solid #f3f4f6;text-align:left;vertical-align:top}
 #logTable th{color:#6b7280;font-size:11px;font-weight:600;background:#f9fafb}
@@ -155,6 +141,9 @@ header h1{margin:0;font-size:18px}
 </style>
 </head>
 <body>
+
+<!-- DEMO 模式提示條 -->
+<div class="demo-bar" id="demo-bar" style="display:none">🟡 DEMO 模式 — 資料不會寫入資料庫，重整後消失</div>
 
 <header>
   <h1>🔔 任務提示</h1>
@@ -248,7 +237,6 @@ header h1{margin:0;font-size:18px}
         <div class="field"><label>負責人</label><input id="t-handled" placeholder="@用戶名"></div>
       </div>
       <div class="field"><label>關聯單號（選填）</label><input id="t-ref" placeholder="e.g. IN-2024-001"></div>
-      <!-- [FIX] 移除重複 display:grid，只用 display:none -->
       <div id="shopify-fields" style="display:none;flex-direction:column;gap:10px">
         <div class="grid2">
           <div class="field"><label>Shop</label><input id="t-store" placeholder="例：wingstop-hk"></div>
@@ -296,11 +284,7 @@ header h1{margin:0;font-size:18px}
 </div>
 
 <script>
-/* ══ Config ══ */
-const SB_URL = 'https://xeynvdjpgkuizjsxnmuw.supabase.co';
-const SB_KEY = 'sb_publishable_DEupLUfp0EOPI-sGRmeQGQ_Mj8zlXss';
-const SB_H   = { apikey:SB_KEY, Authorization:`Bearer ${SB_KEY}`, 'Content-Type':'application/json' };
-
+/* ══ Session ══ */
 const _sess   = sessionStorage.getItem('wms_user');
 const curUser = _sess ? JSON.parse(_sess) : { username:'匿名' };
 
@@ -311,7 +295,7 @@ let msCache       = {};
 let curFilter     = 'pending';
 let curPFilter    = 'active';
 let T_log         = [];
-let editingTaskId = null; // [NEW] 追蹤編輯狀態
+let editingTaskId = null;
 
 const esc    = s => s ? String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') : '';
 const nowISO = () => new Date().toISOString();
@@ -334,7 +318,7 @@ function fmtTS(ts) {
   return `${d.getMonth()+1}月${d.getDate()}日 ${time}`;
 }
 
-/* ══ [NEW] Custom Confirm（取代 confirm()，兼容 iframe sandbox）══ */
+/* ══ Custom Confirm ══ */
 function confirmDlg(msg, onOk) {
   const d = document.createElement('div');
   d.className = 'modal-backdrop open';
@@ -366,8 +350,7 @@ async function loadAll() { await Promise.all([loadTasks(), loadProjects()]); }
 
 async function loadTasks() {
   try {
-    const r = await fetch(`${SB_URL}/rest/v1/daily_tasks?order=created_at.desc`, { headers:SB_H });
-    tasks = await r.json();
+    tasks = await dbGet('daily_tasks', 'order=created_at.desc');
     if (!Array.isArray(tasks)) tasks = [];
   } catch { tasks = []; }
   renderTasks(); updateStats();
@@ -377,17 +360,14 @@ async function loadTasks() {
 }
 
 async function loadProjects() {
-  // [FIX] 記住已展開的項目，render 後恢復
   const wasExpanded = [...document.querySelectorAll('.project-card.expanded')]
     .map(c => c.id.replace('proj-', ''));
   try {
-    const r = await fetch(`${SB_URL}/rest/v1/projects?order=created_at.desc`, { headers:SB_H });
-    projects = await r.json();
+    projects = await dbGet('projects', 'order=created_at.desc');
     if (!Array.isArray(projects)) projects = [];
   } catch { projects = []; }
   renderProjects();
   updateBadge('projects', projects.filter(p => p.status==='active'||p.status==='on_hold').length);
-  // 恢復展開（使用 cache，不重複 fetch）
   for (const pid of wasExpanded) {
     const card = document.getElementById(`proj-${pid}`);
     if (!card) continue;
@@ -400,15 +380,13 @@ async function loadProjects() {
 
 async function loadComments(pid) {
   if (cmtCache[pid]) return cmtCache[pid];
-  const r = await fetch(`${SB_URL}/rest/v1/project_comments?project_id=eq.${pid}&order=created_at.asc`, { headers:SB_H });
-  const d = await r.json();
+  const d = await dbGet('project_comments', `project_id=eq.${pid}&order=created_at.asc`);
   return (cmtCache[pid] = Array.isArray(d) ? d : []);
 }
 
 async function loadMilestones(pid) {
   if (msCache[pid]) return msCache[pid];
-  const r = await fetch(`${SB_URL}/rest/v1/project_milestones?project_id=eq.${pid}&order=sort_order.asc,created_at.asc`, { headers:SB_H });
-  const d = await r.json();
+  const d = await dbGet('project_milestones', `project_id=eq.${pid}&order=sort_order.asc,created_at.asc`);
   return (msCache[pid] = Array.isArray(d) ? d : []);
 }
 
@@ -459,7 +437,6 @@ function taskHTML(t, now) {
   const title   = t.title || t.customer_name || t.order_id || '（無標題）';
   const shopParts = [t.store && `🏪 ${esc(t.store)}`, t.order_id && `#${esc(t.order_id)}`, t.customer_name && esc(t.customer_name), t.items_summary && esc(t.items_summary)].filter(Boolean);
   const doneBy  = done && (t.done_by || t.done_at) ? `<div class="task-notes" style="color:#16a34a">✓ ${esc(t.done_by||'')}${t.done_at?' · '+fmtTS(t.done_at):''}</div>` : '';
-
   return `
   <div class="task-card${done?' done':''} priority-${t.priority||'medium'}">
     <div class="task-check" onclick="toggleDone('${t.id}',${done})">${done?'✓':''}</div>
@@ -493,34 +470,29 @@ function updateStats() {
 
 /* ══ Task CRUD ══ */
 async function toggleDone(id, wasDone) {
-  // [FIX] 加入 updated_at
   const patch = wasDone
     ? { status:'pending', done_at:null, done_by:null, updated_at:nowISO() }
     : { status:'done', done_at:nowISO(), done_by:curUser.username, updated_at:nowISO() };
-  await fetch(`${SB_URL}/rest/v1/daily_tasks?id=eq.${id}`, {
-    method:'PATCH', headers:{...SB_H, Prefer:'return=minimal'}, body:JSON.stringify(patch)
-  });
+  await dbPatch('daily_tasks', id, patch);
   pushLog({ type:wasDone?'恢復待辦':'標記完成', detail:id });
   loadTasks();
 }
 
 async function deleteTask(id) {
-  // [FIX] 用 confirmDlg 取代 confirm()
   confirmDlg('確定刪除此任務？', async () => {
-    await fetch(`${SB_URL}/rest/v1/daily_tasks?id=eq.${id}`, { method:'DELETE', headers:SB_H });
+    await dbDelete('daily_tasks', id);
     pushLog({ type:'刪除任務', detail:id });
     loadTasks();
   });
 }
 
-// [NEW] 編輯任務
 function editTask(id) {
   const t = tasks.find(x => x.id === id);
   if (t) openTaskModal(t);
 }
 
 async function submitTask() {
-  const title  = document.getElementById('t-title').value.trim();
+  const title = document.getElementById('t-title').value.trim();
   if (!title) { document.getElementById('t-title').focus(); return; }
   const btn    = document.getElementById('t-submit');
   const isEdit = !!editingTaskId;
@@ -530,7 +502,7 @@ async function submitTask() {
   const body = {
     title, type,
     priority:   document.getElementById('t-priority').value,
-    date:       document.getElementById('t-due').value      || null,
+    date:       document.getElementById('t-due').value           || null,
     handled_by: document.getElementById('t-handled').value.trim() || null,
     ref_id:     document.getElementById('t-ref').value.trim()     || null,
     notes:      document.getElementById('t-notes').value.trim()   || null,
@@ -545,17 +517,12 @@ async function submitTask() {
 
   try {
     if (isEdit) {
-      const r = await fetch(`${SB_URL}/rest/v1/daily_tasks?id=eq.${editingTaskId}`, {
-        method:'PATCH', headers:{...SB_H, Prefer:'return=minimal'}, body:JSON.stringify(body)
-      });
-      if (!r.ok) throw new Error('更新失敗 '+r.status);
+      const ok = await dbPatch('daily_tasks', editingTaskId, body);
+      if (!ok) throw new Error('更新失敗');
       pushLog({ type:'更新任務', detail:title });
     } else {
-      const r = await fetch(`${SB_URL}/rest/v1/daily_tasks`, {
-        method:'POST', headers:{...SB_H, Prefer:'return=minimal'},
-        body:JSON.stringify({ ...body, status:'pending', created_by:curUser.username, created_at:nowISO() })
-      });
-      if (!r.ok) throw new Error('寫入失敗 '+r.status);
+      const ok = await dbPost('daily_tasks', { ...body, status:'pending', created_by:curUser.username, created_at:nowISO() });
+      if (!ok) throw new Error('寫入失敗');
       pushLog({ type:'新增任務', detail:title });
     }
     closeModal('task'); loadTasks();
@@ -585,7 +552,6 @@ function projectHTML(p) {
   const sDot   = { active:'dot-active', on_hold:'dot-on_hold', done:'dot-done', cancelled:'dot-cancelled' };
   const sIcon  = { active:'▶ 進行中', on_hold:'⏸ 暫停', done:'✅ 完成', cancelled:'✖ 取消' };
   const meta   = [p.assigned_to && `👤 ${p.assigned_to}`, p.due_date && `📅 ${fmtDate(new Date(p.due_date))}`, sLabel[p.status]].filter(Boolean).join(' · ');
-
   return `
   <div class="project-card" id="proj-${p.id}">
     <div class="project-header" onclick="toggleProject('${p.id}')">
@@ -614,20 +580,15 @@ function projectHTML(p) {
   </div>`;
 }
 
-// [NEW] 更新項目狀態
 async function setProjectStatus(id, status) {
-  await fetch(`${SB_URL}/rest/v1/projects?id=eq.${id}`, {
-    method:'PATCH', headers:{...SB_H, Prefer:'return=minimal'},
-    body:JSON.stringify({ status, updated_at:nowISO() })
-  });
+  await dbPatch('projects', id, { status, updated_at:nowISO() });
   pushLog({ type:'更新項目狀態', detail:status });
   loadProjects();
 }
 
-// [NEW] 刪除項目
 async function deleteProject(id) {
   confirmDlg('確定刪除此項目？（里程碑及評論將一併刪除）', async () => {
-    await fetch(`${SB_URL}/rest/v1/projects?id=eq.${id}`, { method:'DELETE', headers:SB_H });
+    await dbDelete('projects', id);
     pushLog({ type:'刪除項目', detail:id });
     loadProjects();
   });
@@ -649,11 +610,10 @@ async function toggleProject(id) {
 function renderMilestones(pid, data) {
   const el = document.getElementById(`ms-wrap-${pid}`);
   if (!el) return;
-  const doneMs = data.filter(m => !!m.completed_at).length;
-  const pct    = data.length ? Math.round(doneMs / data.length * 100) : 0;
-  const now    = new Date(); now.setHours(0,0,0,0);
+  const doneMs  = data.filter(m => !!m.completed_at).length;
+  const pct     = data.length ? Math.round(doneMs / data.length * 100) : 0;
+  const now     = new Date(); now.setHours(0,0,0,0);
   const fillCls = pct === 0 ? 'zero' : pct < 50 ? 'half' : '';
-
   el.innerHTML = `
     <div class="section-label">🏁 里程碑</div>
     ${data.length ? `
@@ -687,10 +647,10 @@ function renderMilestones(pid, data) {
 }
 
 async function toggleMilestone(id, wasDone, pid) {
-  const patch = wasDone ? { completed_at:null, completed_by:null } : { completed_at:nowISO(), completed_by:curUser.username };
-  await fetch(`${SB_URL}/rest/v1/project_milestones?id=eq.${id}`, {
-    method:'PATCH', headers:{...SB_H, Prefer:'return=minimal'}, body:JSON.stringify(patch)
-  });
+  const patch = wasDone
+    ? { completed_at:null, completed_by:null }
+    : { completed_at:nowISO(), completed_by:curUser.username };
+  await dbPatch('project_milestones', id, patch);
   delete msCache[pid];
   renderMilestones(pid, await loadMilestones(pid));
   pushLog({ type:wasDone?'里程碑恢復':'里程碑完成', detail:id });
@@ -701,9 +661,10 @@ async function addMilestone(pid) {
   const dInp  = document.getElementById(`ms-date-${pid}`);
   const title = inp.value.trim();
   if (!title) { inp.focus(); return; }
-  await fetch(`${SB_URL}/rest/v1/project_milestones`, {
-    method:'POST', headers:{...SB_H, Prefer:'return=minimal'},
-    body:JSON.stringify({ project_id:pid, title, due_date:dInp.value||null, sort_order:(msCache[pid]?.length||0)+1, created_by:curUser.username, created_at:nowISO() })
+  await dbPost('project_milestones', {
+    project_id:pid, title, due_date:dInp.value||null,
+    sort_order:(msCache[pid]?.length||0)+1,
+    created_by:curUser.username, created_at:nowISO()
   });
   inp.value = ''; dInp.value = '';
   delete msCache[pid];
@@ -712,9 +673,8 @@ async function addMilestone(pid) {
 }
 
 async function deleteMilestone(id, pid) {
-  // [FIX] 用 confirmDlg 取代 confirm()
   confirmDlg('確定刪除此里程碑？', async () => {
-    await fetch(`${SB_URL}/rest/v1/project_milestones?id=eq.${id}`, { method:'DELETE', headers:SB_H });
+    await dbDelete('project_milestones', id);
     delete msCache[pid];
     renderMilestones(pid, await loadMilestones(pid));
     pushLog({ type:'刪除里程碑', detail:id });
@@ -745,30 +705,28 @@ async function sendComment(pid) {
   const content = input.value.trim();
   if (!content) return;
   input.value = '';
-  await fetch(`${SB_URL}/rest/v1/project_comments`, {
-    method:'POST', headers:{...SB_H, Prefer:'return=minimal'},
-    body:JSON.stringify({ project_id:pid, content, author:curUser.username, created_at:nowISO() })
+  await dbPost('project_comments', {
+    project_id:pid, content, author:curUser.username, created_at:nowISO()
   });
   delete cmtCache[pid];
   renderComments(pid, await loadComments(pid));
 }
 
 /* ══ Modals ══ */
-// [NEW] openTaskModal 兼容新增 & 編輯
 function openTaskModal(task = null) {
   editingTaskId = task?.id || null;
   const isEdit  = !!editingTaskId;
-  document.getElementById('t-title').value    = task?.title          || '';
-  document.getElementById('t-due').value      = task?.date           || '';
-  document.getElementById('t-type').value     = task?.type           || 'general';
-  document.getElementById('t-priority').value = task?.priority       || 'medium';
-  document.getElementById('t-handled').value  = task?.handled_by     || '';
-  document.getElementById('t-ref').value      = task?.ref_id         || '';
-  document.getElementById('t-notes').value    = task?.notes          || '';
-  document.getElementById('t-store').value    = task?.store          || '';
-  document.getElementById('t-order').value    = task?.order_id       || '';
-  document.getElementById('t-customer').value = task?.customer_name  || '';
-  document.getElementById('t-items').value    = task?.items_summary  || '';
+  document.getElementById('t-title').value    = task?.title         || '';
+  document.getElementById('t-due').value      = task?.date          || '';
+  document.getElementById('t-type').value     = task?.type          || 'general';
+  document.getElementById('t-priority').value = task?.priority      || 'medium';
+  document.getElementById('t-handled').value  = task?.handled_by    || '';
+  document.getElementById('t-ref').value      = task?.ref_id        || '';
+  document.getElementById('t-notes').value    = task?.notes         || '';
+  document.getElementById('t-store').value    = task?.store         || '';
+  document.getElementById('t-order').value    = task?.order_id      || '';
+  document.getElementById('t-customer').value = task?.customer_name || '';
+  document.getElementById('t-items').value    = task?.items_summary || '';
   document.getElementById('shopify-fields').style.display = task?.type === 'shopify' ? 'flex' : 'none';
   document.getElementById('task-modal-title').textContent = isEdit ? '✏️ 編輯任務' : '✏️ 新增任務';
   document.getElementById('t-submit').textContent = isEdit ? '更新' : '新增';
@@ -778,7 +736,7 @@ function openTaskModal(task = null) {
 
 function openProjModal() {
   ['p-title','p-desc','p-assign'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
-  document.getElementById('p-due').value = '';
+  document.getElementById('p-due').value      = '';
   document.getElementById('p-priority').value = 'medium';
   document.getElementById('modal-project').classList.add('open');
   setTimeout(() => document.getElementById('p-title').focus(), 50);
@@ -786,12 +744,10 @@ function openProjModal() {
 
 function closeModal(type) { document.getElementById(`modal-${type}`).classList.remove('open'); }
 
-// [NEW] ESC 關閉 modal
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeModal('task'); closeModal('project'); }
 });
 
-// [FIX] shopify-fields 顯示用 flex，不再有衝突
 document.getElementById('t-type').addEventListener('change', function() {
   document.getElementById('shopify-fields').style.display = this.value === 'shopify' ? 'flex' : 'none';
 });
@@ -802,18 +758,15 @@ async function submitProject() {
   const btn = document.getElementById('p-submit');
   btn.disabled = true; btn.textContent = '新增中…';
   try {
-    const r = await fetch(`${SB_URL}/rest/v1/projects`, {
-      method:'POST', headers:{...SB_H, Prefer:'return=minimal'},
-      body:JSON.stringify({
-        title,
-        description: document.getElementById('p-desc').value.trim()  || null,
-        priority:    document.getElementById('p-priority').value,
-        assigned_to: document.getElementById('p-assign').value.trim() || null,
-        due_date:    document.getElementById('p-due').value           || null,
-        status:'active', created_by:curUser.username, created_at:nowISO(), updated_at:nowISO()
-      })
+    const ok = await dbPost('projects', {
+      title,
+      description: document.getElementById('p-desc').value.trim()   || null,
+      priority:    document.getElementById('p-priority').value,
+      assigned_to: document.getElementById('p-assign').value.trim() || null,
+      due_date:    document.getElementById('p-due').value            || null,
+      status:'active', created_by:curUser.username, created_at:nowISO(), updated_at:nowISO()
     });
-    if (!r.ok) throw new Error('寫入失敗 '+r.status);
+    if (!ok) throw new Error('寫入失敗');
     closeModal('project');
     pushLog({ type:'新增項目', detail:title });
     loadProjects();
@@ -834,7 +787,13 @@ function pushLog(e) {
 
 /* ══ Init ══ */
 $('#btnRefresh').onclick = loadAll;
-loadAll();
+
+initDB().then(() => {
+  // DEMO 模式顯示提示條
+  if (IS_DEMO) document.getElementById('demo-bar').style.display = 'block';
+  loadAll();
+});
+
 setInterval(loadAll, 60000);
 </script>
 </body>
