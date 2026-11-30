@@ -40,6 +40,9 @@
       white-space : nowrap;
     }
 
+    /* ── [NEW] Mobile Back Button — hidden globally ── */
+    #mob-back-btn { display: none; }
+
     /* ── Tabbar (desktop) ── */
     #tabbar {
       background     : var(--header-bg);
@@ -277,10 +280,10 @@
     .np-footer button { color: var(--active-blue); background: none; border: none; font-size: var(--fs-base); cursor: pointer; }
 
     /* ═══════════════════════════════════════════
-       MOBILE : BOTTOM NAV
+       MOBILE : BOTTOM NAV (hidden, kept for badge element refs)
        ═══════════════════════════════════════════ */
     #bottom-nav {
-      display                   : none;
+      display                   : none; /* [CHANGED] always hidden — replaced by drill-down nav */
       background                : var(--header-bg);
       border-top                : 1px solid var(--header-border);
       flex-shrink               : 0;
@@ -290,121 +293,195 @@
       padding-bottom            : env(safe-area-inset-bottom);
     }
     #bottom-nav::-webkit-scrollbar { display: none; }
-
-    .bnav-inner {
-      display   : flex;
-      min-width : max-content;
-      height    : 56px;
-    }
-
+    .bnav-inner { display: flex; min-width: max-content; height: 56px; }
     .bnav-btn {
-      display                     : flex;
-      flex-direction              : column;
-      align-items                 : center;
-      justify-content             : center;
-      gap                         : 2px;
-      min-width                   : 64px;
-      padding                     : 0 10px;
-      border                      : none;
-      background                  : none;
-      cursor                      : pointer;
-      position                    : relative;
-      color                       : var(--nav-color);
-      transition                  : background .15s, color .15s;
-      -webkit-tap-highlight-color : transparent;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; min-width: 64px; padding: 0 10px; border: none; background: none;
+      cursor: pointer; position: relative; color: var(--nav-color);
+      transition: background .15s, color .15s; -webkit-tap-highlight-color: transparent;
     }
-    .bnav-btn:active      { background: rgba(255,255,255,.06); }
     .bnav-btn.active      { color: var(--nav-active); }
     .bnav-btn.active .bnav-icon { transform: scale(1.15); }
-
     .bnav-icon  { font-size: 18px; line-height: 1; transition: transform .15s; }
     .bnav-label { font-size: 10px; font-weight: 500; white-space: nowrap; }
-
     .bnav-badge {
-      position        : absolute;
-      top             : 6px;
-      right           : 8px;
-      background      : var(--badge-bg);
-      color           : var(--badge-color);
-      font-size       : var(--fs-xs);
-      font-weight     : 700;
-      min-width       : 14px;
-      height          : 14px;
-      border-radius   : 7px;
-      display         : none;
-      align-items     : center;
-      justify-content : center;
-      padding         : 0 3px;
-      line-height     : 1;
+      position: absolute; top: 6px; right: 8px;
+      background: var(--badge-bg); color: var(--badge-color);
+      font-size: var(--fs-xs); font-weight: 700; min-width: 14px; height: 14px;
+      border-radius: 7px; display: none; align-items: center; justify-content: center;
+      padding: 0 3px; line-height: 1;
     }
     .bnav-badge.show { display: flex; }
 
-    /* ── Bottom Sheet ── */
-    #sheet-backdrop {
-      display    : none;
-      position   : fixed;
-      inset      : 0;
-      background : rgba(0,0,0,.55);
-      z-index    : 200;
-    }
+    /* ── Bottom Sheet (kept for compat) ── */
+    #sheet-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 200; }
     #sheet-backdrop.open { display: block; }
-
     #bottom-sheet {
-      position      : fixed;
-      bottom        : 0;
-      left          : 0;
-      right         : 0;
-      background    : var(--dd-bg);
-      border-top    : 1px solid var(--dd-border);
-      border-radius : 16px 16px 0 0;
-      z-index       : 201;
-      max-height    : 72vh;
-      overflow-y    : auto;
-      -webkit-overflow-scrolling: touch;
-      transform     : translateY(100%);
-      transition    : transform .3s cubic-bezier(.32,.72,0,1);
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--dd-bg); border-top: 1px solid var(--dd-border);
+      border-radius: 16px 16px 0 0; z-index: 201; max-height: 72vh;
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      transform: translateY(100%); transition: transform .3s cubic-bezier(.32,.72,0,1);
       padding-bottom: env(safe-area-inset-bottom);
     }
     #bottom-sheet.open { transform: translateY(0); }
-
-    .sheet-handle {
-      display         : flex;
-      justify-content : center;
-      padding         : 10px 0 6px;
-      cursor          : pointer;
-    }
-    .sheet-handle::after {
-      content       : '';
-      width         : 36px;
-      height        : 4px;
-      background    : var(--border);
-      border-radius : 2px;
-    }
-
-    .sheet-title {
-      font-size     : var(--fs-md);
-      font-weight   : 600;
-      color         : var(--nav-hover);
-      padding       : 2px 16px 10px;
-      border-bottom : 1px solid var(--dd-border);
-    }
-
+    .sheet-handle { display: flex; justify-content: center; padding: 10px 0 6px; cursor: pointer; }
+    .sheet-handle::after { content:''; width:36px; height:4px; background:var(--border); border-radius:2px; }
+    .sheet-title { font-size: var(--fs-md); font-weight: 600; color: var(--nav-hover); padding: 2px 16px 10px; border-bottom: 1px solid var(--dd-border); }
     #sheet-items { padding: 6px 0; }
 
-    /* ── Responsive ── */
+    /* ── Existing Responsive ── */
     @media (max-width: 768px) {
       #tabbar       { display: none; }
       .grp-dropdown { display: none !important; }
-      #bottom-nav   { display: block; }
+      /* [REMOVED] #bottom-nav { display: block; } — now using drill-down nav */
       #userBadge    { display: none; }
       #version      { display: none; }
+      #notif-panel  { left: 8px; right: 8px; width: auto; top: 50px; }
+    }
 
-      #notif-panel {
-        left  : 8px;
-        right : 8px;
-        width : auto;
-        top   : 50px;
+    /* ═══════════════════════════════════════════
+       [NEW] MOBILE : DRILL-DOWN NAVIGATION
+       ═══════════════════════════════════════════ */
+
+    /* Hidden on desktop */
+    #mob-home, #mob-submenu { display: none; }
+
+    @media (max-width: 768px) {
+
+      /* ── Back Button ── */
+      #mob-back-btn.show {
+        display      : flex;
+        align-items  : center;
+        gap          : 2px;
+        color        : var(--active-blue);
+        font-size    : 15px;
+        font-weight  : 500;
+        cursor       : pointer;
+        padding      : 6px 12px 6px 0;
+        white-space  : nowrap;
+        -webkit-tap-highlight-color: transparent;
       }
+      #mob-back-btn .back-arrow { font-size: 24px; line-height: 1; font-weight: 300; }
+
+      /* ── Layer 0: Home Grid ── */
+      #mob-home {
+        display    : block;
+        position   : fixed;
+        top        : 44px; left: 0; right: 0; bottom: 0;
+        background : var(--frame-bg);
+        z-index    : 20;
+        overflow-y : auto;
+        -webkit-overflow-scrolling: touch;
+        transform  : translateX(0);
+        transition : transform .32s cubic-bezier(.32,.72,0,1);
+      }
+      #mob-home.off-left { transform: translateX(-100%); pointer-events: none; }
+
+      /* ── Layer 1: Sub Menu ── */
+      #mob-submenu {
+        display        : block;
+        position       : fixed;
+        top            : 44px; left: 0; right: 0; bottom: 0;
+        background     : var(--frame-bg);
+        z-index        : 21;
+        overflow-y     : auto;
+        -webkit-overflow-scrolling: touch;
+        transform      : translateX(100%);
+        transition     : transform .32s cubic-bezier(.32,.72,0,1);
+        pointer-events : none; /* off by default (off-right) */
+      }
+      #mob-submenu.on-screen { transform: translateX(0); pointer-events: auto; }
+      #mob-submenu.off-left  { transform: translateX(-100%); /* pointer-events already none */ }
+
+      /* ── Home Top Bar ── */
+      .mob-home-top {
+        padding      : 18px 16px 14px;
+        border-bottom: 1px solid var(--dd-border);
+      }
+      .mob-home-greeting { font-size: 17px; font-weight: 700; color: #f1f5f9; }
+      .mob-home-sub { font-size: 12px; color: var(--section-color); margin-top: 3px; }
+
+      /* ── Category Grid ── */
+      .mob-grid {
+        display               : grid;
+        grid-template-columns : 1fr 1fr;
+        gap                   : 14px;
+        padding               : 16px;
+        padding-bottom        : calc(16px + env(safe-area-inset-bottom));
+      }
+      .mob-cat-card {
+        background    : var(--dd-bg);
+        border        : 1px solid var(--dd-border);
+        border-radius : 18px;
+        padding       : 24px 12px 20px;
+        display       : flex;
+        flex-direction: column;
+        align-items   : center;
+        gap           : 6px;
+        cursor        : pointer;
+        position      : relative;
+        text-align    : center;
+        min-height    : 110px;
+        transition    : transform .12s, background .15s;
+        -webkit-tap-highlight-color: transparent;
+        user-select   : none;
+      }
+      .mob-cat-card:active { transform: scale(0.93); background: rgba(74,143,232,.18); }
+      .mob-cat-icon  { font-size: 32px; line-height: 1; }
+      .mob-cat-label { font-size: 14px; font-weight: 600; color: #e0e0e0; }
+      .mob-cat-count { font-size: 11px; color: var(--section-color); }
+      .mob-cat-badge {
+        position: absolute; top: 10px; right: 10px;
+        background: var(--badge-bg); color: var(--badge-color);
+        font-size: 10px; font-weight: 700; min-width: 16px; height: 16px;
+        border-radius: 8px; display: none; align-items: center;
+        justify-content: center; padding: 0 4px; line-height: 1;
+      }
+      .mob-cat-badge.show { display: flex; }
+
+      /* ── Sub Menu Header ── */
+      .mob-sub-header {
+        display: flex; align-items: center; gap: 10px;
+        padding: 16px 20px 14px;
+        border-bottom: 1px solid var(--dd-border);
+      }
+      .mob-sub-header-icon  { font-size: 20px; }
+      .mob-sub-header-title { font-size: 16px; font-weight: 700; color: #f1f5f9; }
+
+      /* ── Sub Menu Items ── */
+      .mob-sub-item {
+        display      : flex;
+        align-items  : center;
+        gap          : 14px;
+        padding      : 15px 20px;
+        border-bottom: 1px solid rgba(255,255,255,.05);
+        cursor       : pointer;
+        color        : var(--item-color);
+        font-size    : 15px;
+        transition   : background .12s;
+        -webkit-tap-highlight-color: transparent;
+        user-select  : none;
+      }
+      .mob-sub-item:active { background: rgba(74,143,232,.12); }
+      .mob-sub-item.active {
+        color: var(--active-blue); background: rgba(74,143,232,.08); font-weight: 600;
+      }
+      .mob-sub-icon { font-size: 20px; width: 28px; text-align: center; flex-shrink: 0; }
+      .mob-sub-label { flex: 1; }
+      .mob-sub-key {
+        font-size: 10px; color: var(--section-color); font-family: monospace;
+        background: var(--key-bg); padding: 1px 6px; border-radius: 4px; flex-shrink: 0;
+      }
+      .mob-sub-badge {
+        background: var(--badge-bg); color: var(--badge-color);
+        font-size: 10px; font-weight: 700; min-width: 16px; height: 16px;
+        border-radius: 8px; display: none; align-items: center;
+        justify-content: center; padding: 0 4px; flex-shrink: 0;
+      }
+      .mob-sub-badge.show { display: flex; }
+      .mob-sub-chevron { color: var(--section-color); font-size: 14px; flex-shrink: 0; }
+      .mob-sub-divider { border: none; border-top: 1px solid var(--dd-border); margin: 4px 0; }
     }
   </style>
 </head>
@@ -412,6 +489,10 @@
 
 <!-- ── Header ── -->
 <div id="header">
+  <!-- [NEW] Mobile back button -->
+  <div id="mob-back-btn" onclick="mobGoBack()">
+    <span class="back-arrow">‹</span><span id="mob-back-label">返回</span>
+  </div>
   <div id="logo">📦 Hape System v2.1.23</div>
   <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
     <div id="notif-btn" onclick="toggleNotif(event)" title="通知">
@@ -590,7 +671,29 @@
   <div class="iframe-box" data-tab="taskalert"><iframe data-src="./TaskAlert.html"></iframe></div>
 </div>
 
-<!-- ── Bottom Nav (mobile only) ── -->
+<!-- ═══════════════════════════════════════════
+     [NEW] MOBILE LAYER 0 — Home Grid
+     ═══════════════════════════════════════════ -->
+<div id="mob-home">
+  <div class="mob-home-top">
+    <div class="mob-home-greeting" id="mob-greeting"></div>
+    <div class="mob-home-sub">選擇功能分類</div>
+  </div>
+  <div class="mob-grid" id="mob-grid-inner"></div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     [NEW] MOBILE LAYER 1 — Sub Menu
+     ═══════════════════════════════════════════ -->
+<div id="mob-submenu">
+  <div class="mob-sub-header">
+    <span class="mob-sub-header-icon" id="mob-sub-icon"></span>
+    <span class="mob-sub-header-title" id="mob-sub-title"></span>
+  </div>
+  <div id="mob-sub-items"></div>
+</div>
+
+<!-- ── Bottom Nav (hidden; kept so badge element IDs remain in DOM) ── -->
 <nav id="bottom-nav">
   <div class="bnav-inner">
     <button class="bnav-btn" data-group="warehouse">
@@ -628,10 +731,7 @@
   </div>
 </nav>
 
-<!-- ── Sheet Backdrop ── -->
 <div id="sheet-backdrop"></div>
-
-<!-- ── Bottom Sheet ── -->
 <div id="bottom-sheet" onclick="event.stopPropagation()">
   <div class="sheet-handle" onclick="closeBottomSheet()"></div>
   <div class="sheet-title" id="sheet-title-text"></div>
@@ -650,7 +750,7 @@
 
   document.getElementById('userBadge').textContent = currentUser.username || '';
 
-  // ── Role UI (desktop tabbar + mobile bottom nav) ──
+  // ── Role UI ──
   if (isDemo) {
     ['grp-report','bnav-report'].forEach(id => {
       const el = document.getElementById(id); if (el) el.style.display = 'none';
@@ -695,25 +795,191 @@
   const badgeCounts = {};
   const iframeBoxes = document.querySelectorAll('.iframe-box');
 
-  // ── Activate Tab ──
-  function activateTab(key) {
+  // ══════════════════════════════════════════════════════════
+  //  [NEW] MOBILE DRILL-DOWN NAVIGATION
+  // ══════════════════════════════════════════════════════════
+
+  const GROUP_INFO = {
+    warehouse: { icon: '📦', label: '倉庫',  fullLabel: '倉庫管理' },
+    logistics: { icon: '🚢', label: '物流',  fullLabel: '物流管理' },
+    sales:     { icon: '📊', label: '銷售',  fullLabel: '銷售'     },
+    doc:       { icon: '🧾', label: '開單',  fullLabel: '開單'     },
+    shop:      { icon: '🛒', label: '網店',  fullLabel: '網店管理' },
+    store:     { icon: '🏪', label: '門市',  fullLabel: '門市管理' },
+    report:    { icon: '📋', label: '報告',  fullLabel: '報告'     },
+    task:      { icon: '🔔', label: '任務',  fullLabel: '任務'     },
+  };
+
+  let mobState        = 0;    // 0=home  1=submenu  2=iframe
+  let mobCurrentGroup = null;
+
+  function isMobile() { return window.innerWidth <= 768; }
+
+  function getMobGreeting() {
+    const h     = new Date().getHours();
+    const name  = currentUser.username || '';
+    const greet = h < 12 ? '早晨' : h < 18 ? '下午好' : '晚上好';
+    return `${greet}，${name} 👋`;
+  }
+
+  // Build Layer 0 home grid (called after role-hiding runs)
+  function buildMobHome() {
+    const grid    = document.getElementById('mob-grid-inner');
+    const greetEl = document.getElementById('mob-greeting');
+    if (!grid) return;
+    if (greetEl) greetEl.textContent = getMobGreeting();
+    grid.innerHTML = '';
+
+    for (const [groupId, info] of Object.entries(GROUP_INFO)) {
+      // Respect role: check if the matching grp-btn was hidden by role logic
+      const grpBtn = document.querySelector(`.grp-btn[data-group="${groupId}"]`);
+      if (grpBtn && grpBtn.style.display === 'none') continue;
+
+      const count = (GROUP_TABS[groupId] || []).length;
+      const card  = document.createElement('div');
+      card.className     = 'mob-cat-card';
+      card.dataset.group = groupId;
+      card.innerHTML     = `
+        <span class="mob-cat-icon">${info.icon}</span>
+        <span class="mob-cat-label">${info.label}</span>
+        <span class="mob-cat-count">${count} 個功能</span>
+        <span class="mob-cat-badge" id="mob-cat-badge-${groupId}"></span>
+      `;
+      card.addEventListener('click', () => mobGoGroup(groupId));
+      grid.appendChild(card);
+    }
+  }
+
+  // Build Layer 1 sub-menu from existing dropdown HTML
+  function buildMobSubmenu(groupId) {
+    const dd = document.getElementById(`dd-${groupId}`);
+    if (!dd) return;
+    const info = GROUP_INFO[groupId];
+    document.getElementById('mob-sub-icon').textContent  = info?.icon      || '';
+    document.getElementById('mob-sub-title').textContent = info?.fullLabel || groupId;
+
+    const container = document.getElementById('mob-sub-items');
+    container.innerHTML = '';
+    const activeTab = localStorage.getItem('wms_activeTab') || '';
+
+    dd.querySelectorAll('.grp-dd-item, .grp-dd-divider').forEach(el => {
+      if (el.tagName === 'HR' || el.classList.contains('grp-dd-divider')) {
+        const div = document.createElement('div');
+        div.className = 'mob-sub-divider';
+        container.appendChild(div);
+        return;
+      }
+      const tab     = el.dataset.tab;
+      const icon    = el.querySelector('.dd-icon')?.textContent  || '';
+      const label   = el.querySelector('.dd-label')?.textContent || '';
+      const keyEl   = el.querySelector('.dd-key');
+      const badgeEl = el.querySelector('.dd-badge');
+
+      const item       = document.createElement('div');
+      item.className   = 'mob-sub-item' + (tab === activeTab ? ' active' : '');
+      item.dataset.tab = tab;
+      item.innerHTML   = `
+        <span class="mob-sub-icon">${icon}</span>
+        <span class="mob-sub-label">${label}</span>
+        ${keyEl   ? `<span class="mob-sub-key">${keyEl.textContent}</span>` : ''}
+        ${badgeEl ? `<span class="mob-sub-badge${badgeEl.classList.contains('show') ? ' show' : ''}" id="mob-sub-badge-${tab}">${badgeEl.textContent}</span>` : ''}
+        <span class="mob-sub-chevron">›</span>
+      `;
+      item.addEventListener('click', () => mobGoTab(tab));
+      container.appendChild(item);
+    });
+  }
+
+  // Layer 0 → Layer 1
+  function mobGoGroup(groupId) {
+    if (!isMobile()) return;
+    mobCurrentGroup = groupId;
+    buildMobSubmenu(groupId);
+
+    const sub = document.getElementById('mob-submenu');
+    // If sub was left in off-left, snap it to off-right first (no visible flash)
+    if (sub.classList.contains('off-left')) {
+      sub.style.transition = 'none';
+      sub.classList.remove('off-left', 'on-screen');
+      requestAnimationFrame(() => {
+        sub.style.transition = '';
+        requestAnimationFrame(() => sub.classList.add('on-screen'));
+      });
+    } else {
+      sub.classList.add('on-screen');
+    }
+    document.getElementById('mob-home').classList.add('off-left');
+    mobState = 1;
+    updateMobHeader();
+  }
+
+  // Layer 1 → Layer 2
+  function mobGoTab(tabKey) {
+    if (!isMobile()) return;
+    activateTab(tabKey, true);    // load iframe; pass skipMobNav=true
+    const sub = document.getElementById('mob-submenu');
+    sub.classList.remove('on-screen');
+    sub.classList.add('off-left');
+    mobState = 2;
+    updateMobHeader();
+  }
+
+  // Back button handler
+  function mobGoBack() {
+    if (!isMobile()) return;
+    if (mobState === 2) {
+      // 2 → 1: slide submenu back in from left
+      buildMobSubmenu(mobCurrentGroup);   // refresh active highlight
+      const sub = document.getElementById('mob-submenu');
+      sub.classList.remove('off-left');
+      sub.classList.add('on-screen');
+      mobState = 1;
+      updateMobHeader();
+
+    } else if (mobState === 1) {
+      // 1 → 0: slide home back, slide submenu out to right
+      document.getElementById('mob-home').classList.remove('off-left');
+      const sub = document.getElementById('mob-submenu');
+      sub.classList.remove('on-screen');  // no class = translateX(100%) = off-right
+      mobState = 0;
+      updateMobHeader();
+    }
+  }
+
+  // Sync header (logo vs back button)
+  function updateMobHeader() {
+    const backBtn = document.getElementById('mob-back-btn');
+    const logo    = document.getElementById('logo');
+    if (!backBtn || !logo) return;
+
+    if (!isMobile() || mobState === 0) {
+      backBtn.classList.remove('show');
+      logo.style.display = '';
+    } else {
+      backBtn.classList.add('show');
+      logo.style.display = 'none';
+      const info = GROUP_INFO[mobCurrentGroup];
+      document.getElementById('mob-back-label').textContent =
+        mobState === 1 ? '主頁' : (info?.label || '返回');
+    }
+  }
+
+  // ── Activate Tab (modified: skipMobNav param) ──
+  function activateTab(key, skipMobNav = false) {
     const group = TAB_GROUP[key];
 
-    // Desktop tabbar active
+    // Desktop tabbar
     document.querySelectorAll('.grp-btn').forEach(btn => {
       btn.classList.toggle('active-parent', btn.dataset.group === group);
     });
-
-    // Mobile bottom nav active
+    // Bottom nav (hidden but kept)
     document.querySelectorAll('.bnav-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.group === group);
     });
-
-    // Dropdown item active
+    // Dropdown items
     document.querySelectorAll('.grp-dd-item').forEach(it => {
       it.classList.toggle('active', it.dataset.tab === key);
     });
-
     // Frames
     iframeBoxes.forEach(b => {
       const on = b.dataset.tab === key;
@@ -726,6 +992,22 @@
 
     closeAllDD();
     localStorage.setItem('wms_activeTab', key);
+
+    // Mobile: external call → jump to Layer 2 without animation for submenu
+    if (!skipMobNav && isMobile() && group) {
+      mobCurrentGroup = group;
+      const home = document.getElementById('mob-home');
+      const sub  = document.getElementById('mob-submenu');
+      if (home) home.classList.add('off-left');
+      if (sub) {
+        sub.style.transition = 'none';
+        sub.classList.remove('on-screen');
+        sub.classList.add('off-left');
+        requestAnimationFrame(() => { sub.style.transition = ''; });
+      }
+      mobState = 2;
+      updateMobHeader();
+    }
   }
 
   // ── Desktop Dropdown ──
@@ -768,7 +1050,7 @@
 
   document.addEventListener('click', () => { closeAllDD(); closeNotif(); closeBottomSheet(); });
 
-  // ── Mobile Bottom Nav ──
+  // ── Bottom Nav / Sheet (kept for compat) ──
   document.querySelectorAll('.bnav-btn').forEach(btn => {
     btn.addEventListener('click', e => {
       e.stopPropagation();
@@ -780,12 +1062,8 @@
   function openBottomSheet(groupId) {
     const dd = document.getElementById(`dd-${groupId}`);
     if (!dd) return;
-
-    // Title from dropdown header
     const headerEl = dd.querySelector('.grp-dd-header');
     document.getElementById('sheet-title-text').textContent = headerEl ? headerEl.textContent : '';
-
-    // Clone items
     const sheetItems = document.getElementById('sheet-items');
     sheetItems.innerHTML = '';
     dd.querySelectorAll('.grp-dd-item, .grp-dd-divider').forEach(el => {
@@ -796,7 +1074,6 @@
       }
       sheetItems.appendChild(clone);
     });
-
     document.getElementById('sheet-backdrop').classList.add('open');
     document.getElementById('bottom-sheet').classList.add('open');
   }
@@ -808,14 +1085,25 @@
 
   document.getElementById('sheet-backdrop').addEventListener('click', closeBottomSheet);
 
-  // ── Badge System ──
+  // ── Badge System (modified: also updates mob-cat-badge + mob-sub-badge) ──
   function setBadge(key, count) {
     badgeCounts[key] = count;
+
+    // Dropdown badge
     const itemEl = document.getElementById(`badge-${key}`);
     if (itemEl) {
       itemEl.textContent = count > 9 ? '9+' : String(count);
       itemEl.classList.toggle('show', count > 0);
     }
+
+    // [NEW] Mobile sub-menu badge (live update if sub-menu is open)
+    const tabKey      = BADGE_TAB[key] || key;
+    const mobSubBadge = document.getElementById(`mob-sub-badge-${tabKey}`);
+    if (mobSubBadge) {
+      mobSubBadge.textContent = count > 9 ? '9+' : String(count);
+      mobSubBadge.classList.toggle('show', count > 0);
+    }
+
     const tab   = BADGE_TAB[key] || key;
     const group = TAB_GROUP[tab];
     if (group) recalcGroupBadge(group);
@@ -827,19 +1115,28 @@
     for (const [bKey, tKey] of Object.entries(BADGE_TAB)) {
       if (tabs.includes(tKey)) total += badgeCounts[bKey] || 0;
     }
-    // Desktop
+
+    // Desktop tabbar badge
     const el = document.getElementById(`grp-badge-${groupId}`);
     if (el) { el.textContent = total > 9 ? '9+' : String(total); el.classList.toggle('show', total > 0); }
-    // Mobile
+
+    // Bottom nav badge (hidden, kept for compat)
     const bEl = document.getElementById(`bnav-badge-${groupId}`);
     if (bEl) { bEl.textContent = total > 9 ? '9+' : String(total); bEl.classList.toggle('show', total > 0); }
+
+    // [NEW] Mobile home grid badge
+    const mobCatBadge = document.getElementById(`mob-cat-badge-${groupId}`);
+    if (mobCatBadge) {
+      mobCatBadge.textContent = total > 9 ? '9+' : String(total);
+      mobCatBadge.classList.toggle('show', total > 0);
+    }
   }
 
   // ── postMessage ──
   window.addEventListener('message', e => {
     if (e.data?.type === 'badge') setBadge(e.data.key, e.data.count);
     if (e.data?.type === 'openDoc') {
-      activateTab(e.data.dtype);
+      activateTab(e.data.dtype);  // external → triggers mobile Layer 2 navigation
       setTimeout(() => {
         const iframe = document.querySelector(`.iframe-box[data-tab="${e.data.dtype}"] iframe`);
         iframe?.contentWindow?.postMessage({ type: 'loadDoc', id: e.data.id }, '*');
@@ -849,7 +1146,9 @@
   });
 
   // ── Init ──
-  activateTab(localStorage.getItem('wms_activeTab') || 'search');
+  buildMobHome();   // [NEW] build mobile home grid (after role-hiding above)
+  activateTab(localStorage.getItem('wms_activeTab') || 'search', true);
+  // Mobile starts at Layer 0 (home screen); last-used iframe loads silently in background
 
   function logout() {
     sessionStorage.removeItem('wms_user');
