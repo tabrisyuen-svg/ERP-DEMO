@@ -3,106 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <script src="../db.js"></script>
+<link rel="stylesheet" href="../config/theme.css">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>倉庫查貨</title>
 <style>
-/* ── RESET ── */
-*,*::before,*::after{box-sizing:border-box;}
-html,body{margin:0;}
-body{
-  font-family:-apple-system,"Microsoft JhengHei","Noto Sans TC",sans-serif;
-  background:#f1f5f9;color:#1e293b;
-  -webkit-tap-highlight-color:transparent;
-}
-
-/* ── SCROLLBAR ── */
-::-webkit-scrollbar{width:4px;height:4px;}
-::-webkit-scrollbar-track{background:transparent;}
-::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:2px;}
-::-webkit-scrollbar-thumb:hover{background:#94a3b8;}
-
-/* ── DB WARNING BANNER ── */
-#dbWarn{
-  display:none;
-  background:#fffbeb;border-bottom:2px solid #f59e0b;
-  padding:9px 16px;font-size:12.5px;color:#78350f;
-  align-items:center;gap:8px;flex-shrink:0;
-}
-#dbWarn.vis{display:flex;}
-#dbWarn code{
-  background:#fde68a;border-radius:3px;
-  padding:1px 5px;font-family:monospace;font-weight:700;font-size:12px;
-}
-.btn-dismiss{
-  margin-left:auto;background:none;border:0;color:#92400e;
-  padding:3px 8px;min-height:unset;font-size:14px;border-radius:4px;cursor:pointer;flex-shrink:0;
-}
-.btn-dismiss:hover{background:#fde68a;}
-
-/* ── HEADER ── */
-header{
-  position:sticky;top:0;z-index:50;
-  display:flex;justify-content:space-between;align-items:center;
-  padding:0 14px;background:#0f172a;color:#fff;
-  gap:8px;height:50px;flex-shrink:0;
-  box-shadow:0 2px 8px rgba(0,0,0,.3);
-}
-header h1{font-size:15px;margin:0;white-space:nowrap;font-weight:600;letter-spacing:.2px;}
-.hdr-r{display:flex;align-items:center;gap:10px;}
-.status-wrap{display:flex;align-items:center;gap:5px;}
-.sdot{
-  width:7px;height:7px;border-radius:50%;
-  background:#6b7280;flex-shrink:0;transition:background .4s;
-}
-.sdot.ok{background:#34d399;}
-.sdot.err{background:#f87171;}
-.sdot.busy{background:#fbbf24;animation:sdotpulse .9s ease-in-out infinite;}
-@keyframes sdotpulse{0%,100%{opacity:1;}50%{opacity:.3;}}
-.status{font-size:11px;color:#9ca3af;white-space:nowrap;}
-.hdr-btn{
-  background:rgba(255,255,255,.08);color:#d1d5db;
-  border:1px solid rgba(255,255,255,.12);border-radius:6px;
-  padding:5px 11px;font-size:12px;cursor:pointer;min-height:unset;
-  transition:background .15s;
-}
-.hdr-btn:hover{background:rgba(255,255,255,.18);}
-
-/* ── BUTTON BASE ── */
-button{
-  cursor:pointer;border:0;border-radius:6px;
-  padding:8px 14px;font-size:13px;
-  background:#2563eb;color:#fff;min-height:36px;
-  transition:opacity .15s;
-}
-button:active{opacity:.65;}
-.btn-icon{
-  background:#f1f5f9;color:#374151;padding:4px 10px;
-  font-size:11px;min-height:unset;border-radius:5px;border:1px solid #e2e8f0;
-}
-.btn-icon:hover{background:#e2e8f0;}
-button.sec{background:#f1f5f9;color:#1e293b;}
-
-/* ── PANEL ── */
-.panel{
-  background:#fff;border-radius:10px;padding:12px;
-  box-shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
-  overflow:hidden;border:1px solid rgba(226,232,240,.8);
-}
-.panel-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
-.panel-hdr h2,.panel>h2{
-  font-size:11px;color:#94a3b8;margin:0 0 10px;
-  font-weight:600;text-transform:uppercase;letter-spacing:.6px;
-}
-.panel-hdr h2{margin:0;}
+/* ══ 以下全為 Search.html 專屬樣式 ══ */
+/* theme.css 已處理：Reset / body / header / button / panel / input / dim / empty / err / loc */
 
 /* ── DESKTOP 3-COLUMN ── */
 @media(min-width:901px){
   body{height:100vh;overflow:hidden;display:flex;flex-direction:column;}
-  .app-body{
-    flex:1;overflow:hidden;
-    display:grid;grid-template-columns:360px 1fr 420px;
-    gap:10px;padding:10px;
-  }
+  .app-body{flex:1;overflow:hidden;display:grid;grid-template-columns:360px 1fr 420px;gap:10px;padding:10px;}
   .left-col{overflow-y:auto;display:flex;flex-direction:column;gap:10px;min-width:0;}
   .center-col{overflow:hidden;display:flex;flex-direction:column;min-width:0;}
   .right-col{overflow-y:auto;display:flex;flex-direction:column;gap:10px;min-width:0;}
@@ -113,127 +24,54 @@ button.sec{background:#f1f5f9;color:#1e293b;}
 }
 
 /* ── MOBILE ── */
-/* mob-bar hidden by default globally */
 .mob-bar{display:none;}
-
 @media(max-width:900px){
-  body{
-    padding-bottom:calc(64px + env(safe-area-inset-bottom,0px));
-  }
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px));}
   .app-body{padding:10px;display:flex;flex-direction:column;gap:10px;}
   .left-col,.center-col,.right-col{display:contents;}
   .panel{display:none;}
-
   body[data-mobile-tab="search"] #panelSearch{display:block;}
   body[data-mobile-tab="search"] #panelImg.has-img{display:block;}
-  body[data-mobile-tab="map"] #panelMap{display:block;}
-  body[data-mobile-tab="detail"] .mob-bar{
-    display:flex;align-items:center;gap:10px;
-    background:#fff;border-radius:10px;padding:10px 12px;
-    box-shadow:0 1px 3px rgba(0,0,0,.06);border:1px solid rgba(226,232,240,.8);
-  }
+  body[data-mobile-tab="map"]    #panelMap{display:block;}
+  body[data-mobile-tab="detail"] .mob-bar{display:flex;align-items:center;gap:10px;background:#fff;border-radius:10px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.06);border:1px solid rgba(226,232,240,.8);}
   body[data-mobile-tab="detail"] #panelSku,
   body[data-mobile-tab="detail"] #panelRack,
   body[data-mobile-tab="detail"] #panelDetail{display:block;}
 
-  /* Mobile back button styles */
-  .mob-back{
-    background:#f1f5f9;color:#374151;padding:6px 10px;min-height:unset;
-    font-size:12px;border-radius:6px;border:1px solid #e2e8f0;flex-shrink:0;
-  }
+  .mob-back{background:#f1f5f9;color:#374151;padding:6px 10px;min-height:unset;font-size:12px;border-radius:6px;border:1px solid #e2e8f0;flex-shrink:0;}
   .mob-back:hover{background:#e2e8f0;}
-  .mob-sku{
-    font-size:14px;font-weight:700;font-family:monospace;color:#0f172a;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  }
+  .mob-sku{font-size:14px;font-weight:700;font-family:monospace;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .mob-loc-text{font-size:11px;color:#94a3b8;}
 
-  /* ── BOTTOM TABS ── */
-  .bottom-tabs{
-    position:fixed;bottom:0;left:0;right:0;
-    display:flex;
-    background:rgba(15,23,42,.95);
-    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-    height:calc(64px + env(safe-area-inset-bottom,0px));
-    padding-bottom:env(safe-area-inset-bottom,0px);
-    border-top:1px solid rgba(255,255,255,.07);z-index:100;
-  }
-  .tab-btn{
-    flex:1;background:transparent;color:#64748b;border:0;
-    min-height:unset;border-radius:0;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:3px;font-size:10.5px;padding:6px 4px;
-    position:relative;transition:color .2s;
-  }
-  /* Animated top indicator line */
-  .tab-btn::after{
-    content:'';position:absolute;top:0;left:22%;right:22%;height:2.5px;
-    background:#3b82f6;border-radius:0 0 3px 3px;
-    transform:scaleX(0);transform-origin:center;
-    transition:transform .25s cubic-bezier(.34,1.56,.64,1);
-  }
+  /* ── Bottom Tabs（button.tab-btn 覆蓋 .wh-body button base）── */
+  .bottom-tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:rgba(15,23,42,.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);border-top:1px solid rgba(255,255,255,.07);z-index:100;}
+  button.tab-btn{flex:1;background:transparent;color:#64748b;border:0;min-height:unset;border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;padding:6px 4px;position:relative;transition:color .2s;}
+  button.tab-btn::after{content:'';position:absolute;top:0;left:22%;right:22%;height:2.5px;background:#3b82f6;border-radius:0 0 3px 3px;transform:scaleX(0);transform-origin:center;transition:transform .25s cubic-bezier(.34,1.56,.64,1);}
   .tab-btn .ti{font-size:22px;line-height:1;transition:transform .2s;}
-  .tab-btn.active{color:#60a5fa;}
-  .tab-btn.active::after{transform:scaleX(1);}
-  .tab-btn.active .ti{transform:translateY(-1px);}
+  button.tab-btn.active{color:#60a5fa;}
+  button.tab-btn.active::after{transform:scaleX(1);}
+  button.tab-btn.active .ti{transform:translateY(-1px);}
 }
 
-/* ── SEARCH ── */
-.tabs{
-  display:flex;gap:4px;margin-bottom:10px;
-  background:#f1f5f9;border-radius:8px;padding:3px;
-}
-.tabs button{
-  background:transparent;color:#64748b;flex:1;font-size:12px;
-  padding:6px 4px;min-height:unset;border-radius:6px;border:0;
-  transition:background .15s,color .15s;
-}
+/* ── SEARCH PANEL ── */
+.tabs{display:flex;gap:4px;margin-bottom:10px;background:#f1f5f9;border-radius:8px;padding:3px;}
+.tabs button{background:transparent;color:#64748b;flex:1;font-size:12px;padding:6px 4px;min-height:unset;border-radius:6px;border:0;transition:background .15s,color .15s;}
 .tabs button:hover{color:#374151;}
 .tabs button.active{background:#fff;color:#1e293b;box-shadow:0 1px 3px rgba(0,0,0,.1);}
 
 .search-wrap{position:relative;}
 .search-wrap input{padding-right:36px;}
-input,textarea{
-  width:100%;padding:9px 11px;
-  border:1.5px solid #e2e8f0;border-radius:8px;
-  font-size:14px;background:#f8fafc;color:#1e293b;
-  transition:border-color .15s,background .15s;
-}
-input:focus,textarea:focus{
-  outline:none;border-color:#3b82f6;background:#fff;
-  box-shadow:0 0 0 3px rgba(59,130,246,.12);
-}
-textarea{min-height:90px;font-family:monospace;font-size:13px;resize:vertical;}
-.btn-clear{
-  position:absolute;right:6px;top:50%;transform:translateY(-50%);
-  background:none;color:#94a3b8;font-size:14px;padding:0;
-  width:26px;height:26px;min-height:unset;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;
-}
-.btn-clear:hover{background:#f1f5f9;color:#374151;}
 
-#results{
-  margin-top:8px;max-height:240px;overflow-y:auto;
-  border-radius:8px;border:1px solid #f1f5f9;
-}
-.res-hdr{
-  font-size:11px;color:#94a3b8;padding:5px 10px;
-  background:#f8fafc;border-bottom:1px solid #f1f5f9;
-  position:sticky;top:0;
-}
+/* button.btn-clear — 加 element selector 覆蓋 .wh-body button base */
+button.btn-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;color:#94a3b8;font-size:14px;padding:0;width:26px;height:26px;min-height:unset;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+button.btn-clear:hover{background:#f1f5f9;color:#374151;}
+
+#results{margin-top:8px;max-height:240px;overflow-y:auto;border-radius:8px;border:1px solid #f1f5f9;}
+.res-hdr{font-size:11px;color:#94a3b8;padding:5px 10px;background:#f8fafc;border-bottom:1px solid #f1f5f9;position:sticky;top:0;}
 .res{padding:9px 10px;border-bottom:1px solid #f8fafc;cursor:pointer;font-size:13px;transition:background .1s;}
 .res:last-child{border-bottom:0;}
 .res:hover{background:#eff6ff;}
 .res b{color:#2563eb;}
-.dim{color:#94a3b8;font-size:12px;}
-.err{background:#fee2e2;color:#991b1b;padding:10px 12px;border-radius:8px;font-size:12px;border:1px solid #fecaca;}
-
-/* ── LOC BADGE ── */
-.loc{
-  display:inline-block;background:#fef3c7;border:1px solid #fcd34d;
-  border-radius:4px;padding:1px 6px;font-weight:700;
-  font-family:monospace;font-size:12px;color:#92400e;
-}
 
 /* ── ROUTE ── */
 ol.route{padding-left:20px;margin:8px 0 0;font-size:12px;max-height:260px;overflow:auto;}
@@ -281,52 +119,32 @@ body.portrait .door{writing-mode:horizontal-tb;font-size:9px;}
 
 /* ── DETAIL CARDS ── */
 .det-stack{display:flex;flex-direction:column;gap:6px;}
-.det-row{
-  display:flex;justify-content:space-between;align-items:center;
-  padding:9px 12px;background:#f8fafc;border-radius:8px;border:1px solid #f1f5f9;
-}
+.det-row{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:#f8fafc;border-radius:8px;border:1px solid #f1f5f9;}
 .det-label{font-size:12px;color:#64748b;min-width:48px;}
 .det-qty{font-size:19px;font-weight:700;color:#1e293b;}
 .det-qty small{font-size:11px;color:#94a3b8;font-weight:400;margin-left:1px;}
 .det-mul{font-size:11px;color:#94a3b8;}
 .det-sub{font-size:17px;font-weight:600;color:#2563eb;}
 .det-sub small{font-size:11px;font-weight:400;}
-.det-total{
-  display:flex;justify-content:space-between;align-items:center;
-  padding:11px 14px;background:#eff6ff;border-radius:8px;border:1px solid #bfdbfe;
-}
+.det-total{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:#eff6ff;border-radius:8px;border:1px solid #bfdbfe;}
 .det-total b{font-size:13px;font-weight:600;color:#1d4ed8;}
 .det-total-n{font-size:28px;font-weight:800;color:#2563eb;line-height:1;}
 .det-total-n small{font-size:13px;font-weight:400;color:#6b7280;margin-left:2px;}
 .det-note{font-size:12px;color:#64748b;padding:5px 2px;white-space:pre-wrap;line-height:1.6;}
 .det-note em{font-style:normal;color:#94a3b8;}
 
-/* ── CAROUSEL ── */
-.img-wrap{
-  position:relative;width:100%;aspect-ratio:4/3;
-  background:#f8fafc;border-radius:10px;overflow:hidden;
-  display:flex;align-items:center;justify-content:center;
-  margin-bottom:10px;border:1px solid #f1f5f9;
-}
+/* ── CAROUSEL（button.img-nav 覆蓋 .wh-body button base）── */
+.img-wrap{position:relative;width:100%;aspect-ratio:4/3;background:#f8fafc;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;margin-bottom:10px;border:1px solid #f1f5f9;}
 .img-wrap img{max-width:100%;max-height:100%;object-fit:contain;}
-.img-nav{
-  position:absolute;top:50%;transform:translateY(-50%);
-  background:rgba(0,0,0,.35);color:#fff;border:0;
-  width:32px;height:32px;border-radius:50%;font-size:18px;
-  display:flex;align-items:center;justify-content:center;
-  cursor:pointer;min-height:unset;padding:0;user-select:none;
-  transition:background .15s;
-}
-.img-nav:hover{background:rgba(0,0,0,.55);}
-.img-nav.prev{left:6px;}.img-nav.next{right:6px;}
+button.img-nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(0,0,0,.35);color:#fff;border:0;width:32px;height:32px;border-radius:50%;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;min-height:unset;padding:0;user-select:none;transition:background .15s;}
+button.img-nav:hover{background:rgba(0,0,0,.55);}
+button.img-nav.prev{left:6px;}button.img-nav.next{right:6px;}
 .img-dots{position:absolute;bottom:7px;left:0;right:0;display:flex;justify-content:center;gap:5px;pointer-events:none;}
 .img-dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.4);transition:background .2s;}
 .img-dot.on{background:#fff;}
-
-.empty{color:#94a3b8;text-align:center;padding:20px 0;font-size:13px;}
 </style>
 </head>
-<body>
+<body class="wh-body">
 
 <!-- ⚠️ DB.JS 未載入警告 -->
 <div id="dbWarn" role="alert">
@@ -398,7 +216,6 @@ body.portrait .door{writing-mode:horizontal-tb;font-size:9px;}
   <!-- ③ RIGHT ─ SKU · 層架 · 明細 -->
   <div class="right-col">
 
-    <!-- Mobile: context bar (back + current SKU) -->
     <div class="mob-bar">
       <button class="mob-back" onclick="setTab('search')">← 搜尋</button>
       <div style="overflow:hidden;min-width:0;">
@@ -441,10 +258,13 @@ const CFG = {
   BREAKPOINT: 900,
 };
 
+/* ★ 修正：DB_CONFIG.supabase?.url → DB_CONFIG.url */
 const IMAGE_BASE = (() => {
-  try { if (typeof DB_CONFIG !== 'undefined' && DB_CONFIG.supabase?.url)
-    return `${DB_CONFIG.supabase.url}/storage/v1/object/public/product-images`; }
-  catch(e) {} return '';
+  try {
+    if (typeof DB_CONFIG !== 'undefined' && DB_CONFIG.url)
+      return `${DB_CONFIG.url}/storage/v1/object/public/product-images`;
+  } catch(e) {}
+  return '';
 })();
 
 /* ══ MAP LAYOUT ══ */
@@ -482,11 +302,11 @@ const PICK_ORDER = [
 
 /* ══ UTILS ══ */
 let DATA=[], LEVELS={};
-const $  = s => document.querySelector(s);
+const $   = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const num = v => { const n=parseFloat(String(v??'').replace(/,/g,'')); return isNaN(n)?0:n; };
-const isMobile = () => window.innerWidth <= CFG.BREAKPOINT;
-const levelsOf = id => {
+const isMobile  = () => window.innerWidth <= CFG.BREAKPOINT;
+const levelsOf  = id => {
   if (LEVELS[id]) return LEVELS[id];
   const row = id.replace(/\d+$/,'');
   return CFG.ROW_LV[id] || CFG.ROW_LV[row] || CFG.DEFAULT_LEVELS;
@@ -504,9 +324,9 @@ function normalize(rows) {
   LEVELS = {};
   return rows.flatMap(r => {
     const sku = String(r.sku??'').trim(); if (!sku) return [];
-    const row   = String(r.aisle??'').toUpperCase();
-    const rack  = parseInt(r.rack)||1, level = parseInt(r.layer)||0;
-    const lv    = parseInt(r.total_layers);
+    const row    = String(r.aisle??'').toUpperCase();
+    const rack   = parseInt(r.rack)||1, level = parseInt(r.layer)||0;
+    const lv     = parseInt(r.total_layers);
     const rackId = row+rack, loc = `${row}-${rack}-${level}`;
     const box=num(r.box_qty), perBox=num(r.units_per_box);
     const pack=num(r.pack_qty), perPack=num(r.units_per_pack);
@@ -519,14 +339,17 @@ function normalize(rows) {
   });
 }
 
+/* ★ 修正：await DB_READY 確保 initDB() 完成後才查詢 */
 async function load() {
+  await DB_READY;
   const dot = $('#sdot');
   dot.className = 'sdot busy';
   $('#updated').textContent = '載入中…';
   try {
     DATA = normalize(await DB.getFullInventory());
-    dot.className = 'sdot ok';
-    $('#updated').textContent = `${new Date().toLocaleTimeString('zh-TW')} · ${DATA.length} 筆`;
+    dot.className = IS_DEMO ? 'sdot busy' : 'sdot ok';
+    $('#updated').textContent =
+      `${new Date().toLocaleTimeString('zh-TW')} · ${DATA.length} 筆${IS_DEMO?' · DEMO':''}`;
     if ($('#q').value) search();
   } catch(e) {
     dot.className = 'sdot err';
@@ -587,8 +410,7 @@ let _lastW=-1;
 function fitMap() {
   const wrap=$('#mapwrap'), box=$('#mapscale'), map=$('#map');
   if (!wrap||!box||!map) return;
-  const W=wrap.clientWidth;
-  if (!W) return;
+  const W=wrap.clientWidth; if (!W) return;
   map.style.transform='';
   const nW=map.offsetWidth, nH=map.offsetHeight; if (!nW) return;
   const sc=W/nW;
@@ -635,7 +457,7 @@ function showRack(rackId, focusSku) {
 function selectItem(d) {
   if (!d) return;
   clearMap(); markRack(d.rackId);
-  renderSku(d); showRack(d.rackId, d.sku); renderDetail(d); loadImgs(d.sku);
+  renderSku(d); showRack(d.rackId,d.sku); renderDetail(d); loadImgs(d.sku);
   if (isMobile()) setTab('detail');
 }
 
@@ -649,9 +471,8 @@ function renderSku(d) {
       <span class="dim">第 ${d.level} 層</span>
       <div class="sku-total">${d.total}<small>件</small></div>
     </div>`;
-  // Update mobile context bar
   const ml=$('#mobSkuLabel'), mloc=$('#mobLocLabel');
-  if(ml) ml.textContent = d.sku;
+  if(ml)   ml.textContent   = d.sku;
   if(mloc) mloc.textContent = `${d.loc} · 第 ${d.level} 層`;
 }
 
