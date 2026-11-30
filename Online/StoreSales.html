@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>門市銷售記錄 · Hape HK</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.7.0/dist/jspdf.plugin.autotable.min.js"></script>
+<script src="../db.js"></script>
+<style>
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+.stab { padding:12px 18px; font-size:13px; font-weight:600; color:#6b7280;
+  border-bottom:2px solid transparent; cursor:pointer; white-space:nowrap; transition:all .15s; }
+.stab:hover { color:#374151; }
+.stab.active { color:var(--tc); border-bottom-color:var(--tc); }
+.pbtn { padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; transition:all .15s; }
+.pbtn.active { background:#2563eb; color:#fff; }
+.pbtn:not(.active) { background:#f3f4f6; color:#374151; }
+.pbtn:not(.active):hover { background:#e5e7eb; }
+.pay-pill { padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700;
+  cursor:pointer; transition:all .15s; border:2px solid transparent;
+  user-select:none; white-space:nowrap; display:inline-block; }
+.pay-pill.dim { opacity:.35; filter:saturate(0.15); }
+.pay-pill.sel { border-color:rgba(255,255,255,.55); box-shadow:0 2px 8px rgba(0,0,0,.28); }
+.ord-row { cursor:pointer; }
+.ord-row:hover td { background:#fffbeb !important; }
+.ti { display:inline-block; transition:transform .2s; color:#d1d5db; font-size:10px; }
+.ti.open { transform:rotate(90deg); }
+.item-sub td { background:#f9fafb; }
+.item-sub.hidden { display:none; }
+</style>
+</head>
+<body class="bg-gray-100 select-none">
+
+<!-- ══ TOP BAR ══ -->
+<div class="bg-white border-b px-6 py-3 flex items-center justify-between sticky top-0 z-40">
+  <div>
+    <h1 class="font-bold text-gray-800 text-base">🏪 門市銷售記錄</h1>
+    <p class="text-xs text-gray-400 mt-0.5">Hape International (Hong Kong) Ltd.</p>
+  </div>
+  <div class="flex gap-2 flex-wrap">
+    <button onclick="openCsvModal()"
+      class="text-xs border rounded-lg px-3 py-1.5 hover:bg-gray-50 transition-colors">📥 Import CSV</button>
+    <button onclick="downloadImportTemplate()"
+      class="text-xs border border-dashed border-blue-300 text-blue-600 rounded-lg px-3 py-1.5 hover:bg-blue-50 transition-colors font-semibold">
+      📄 CSV 範本
+    </button>
+    <button onclick="exportCsv()"
+      class="text-xs border rounded-lg px-3 py-1.5 hover:bg-gray-50 transition-colors">📋 CSV</button>
+    <button onclick="exportExcel()"
+      class="text-xs border rounded-lg px-3 py-1.5 hover:bg-gray-50 transition-colors">📊 Excel</button>
+    <button onclick="exportPdf()"
+      class="text-xs border rounded-lg px-3 py-1.5 hover:bg-gray-50 transition-colors">📄 PDF</button>
+    <button onclick="loadData()"
+      class="text-xs bg-amber-500 text-white rounded-lg px-3 py-1.5 hover:bg-amber-600 transition-colors">🔄 刷新</button>
+  </div>
+</div>
+
+<!-- ══ STORE TABS ══ -->
+<div class="bg-white border-b sticky top-[52px] z-30 overflow-x-auto">
+  <div class="flex" id="store-tabs"></div>
+</div>
+
+<!-- ══ DATE FILTER + SEARCH ══ -->
+<div class="bg-white border-b px-6 py-2.5 sticky top-[100px] z-20 flex items-center gap-3 flex-wrap">
+  <div id="period-btns" class="flex gap-1">
+    <button class="pbtn" data-p="today"  onclick="setPeriod('today')">今日</button>
+    <button class="pbtn active" data-p="month" onclick="setPeriod('month')">本月</button>
+    <button class="pbtn" data-p="week"   onclick="setPeriod('week')">本週</button>
+    <button class="pbtn" data-p="custom" onclick="setPeriod('custom')">自訂</button>
+  </div>
+  <div id="custom-range" class="hidden flex items-center gap-2">
+    <input type="date" id="date-from"
+      class="text-xs border rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-amber-300">
+    <span class="text-gray-400 text-xs">至</span>
+    <input type="date" id="date-to"
+      class="text-xs border rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-amber-300">
+    <button onclick="applyCustom()"
+      class="text-xs bg-amber-500 text-white rounded-lg px-3 py-1.5 hover:bg-amber-600">搜尋</button>
+  </div>
+  <div class="flex items-center gap-1.5 border-l pl-3">
+    <span class="text-xs text-gray-400">🔍</span>
+    <input type="text" id="q-search" placeholder="SKU / Order / 備注" oninput="filterOrders()"
+      class="text-xs border rounded-lg px-2 py-1.5 w-44 focus:outline-none focus:ring-2 focus:ring-amber-300 font-mono">
+  </div>
+  <div class="ml-auto text-xs text-gray-400 font-mono" id="range-label"></div>
+</div>
+
+<!-- ══ STATS BAR ══ -->
+<div class="bg-white border-b px-6 py-3 flex gap-8 overflow-x-auto">
+  <div class="text-center flex-shrink-0">
+    <div class="text-xl font-bold text-gray-800" id="s-orders">—</div>
+    <div class="text-xs text-gray-400">訂單數</div>
+  </div>
+  <div class="text-center flex-shrink-0">
+    <div class="text-xl font-bold text-blue-600" id="s-items">—</div>
+    <div class="text-xs text-gray-400">商品件數</div>
+  </div>
+  <div class="text-center flex-shrink-0">
+    <div class="text-xl font-bold text-purple-600" id="s-epay">—</div>
+    <div class="text-xs text-gray-400">E-Payment</div>
+  </div>
+  <div class="text-center flex-shrink-0">
+    <div class="text-xl font-bold text-green-600" id="s-cash">—</div>
+    <div class="text-xs text-gray-400">Cash</div>
+  </div>
+  <div class="text-center flex-shrink-0">
+    <div class="text-xl font-bold text-orange-500" id="s-total">—</div>
+    <div class="text-xs text-gray-400">合計</div>
+  </div>
+  <div class="text-center flex-shrink-0 border-l pl-8">
+    <div class="text-2xl font-bold text-amber-500" id="s-cashflow">—</div>
+    <div class="text-xs text-gray-400">💵 Cash Flow 結餘</div>
+  </div>
+</div>
+
+<!-- ══ MAIN ══ -->
+<div class="p-4 max-w-screen-2xl mx-auto flex gap-4 items-start">
+
+  <!-- LEFT COLUMN -->
+  <div class="w-80 flex-shrink-0 space-y-3">
+
+    <!-- Add Order Form -->
+    <div class="bg-white rounded-xl border p-4 space-y-3">
+      <h3 class="font-semibold text-sm text-gray-700">➕ 新增 Order</h3>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">日期 *</label>
+          <input type="date" id="f-date"
+            class="w-full text-xs border rounded-lg px-2 py-2 focus:outline-none focus:ring-2 focus:ring-amber-300">
+        </div>
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">Order No.</label>
+          <input type="text" id="f-order" placeholder="e.g. 13027"
+            class="w-full text-xs border rounded-lg px-2 py-2 font-mono focus:outline-none focus:ring-2 focus:ring-amber-300">
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1.5">付款方式 *</label>
+        <div id="pay-pills" class="flex flex-wrap gap-1"></div>
+      </div>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">金額 (HKD) *</label>
+        <input type="number" id="f-amount" min="0" step="0.01" placeholder="0.00"
+          class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-300">
+      </div>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">備注</label>
+        <input type="text" id="f-remarks" placeholder="e.g. new member 10% / 蠟筆買五送一"
+          class="w-full text-xs border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-300">
+      </div>
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label class="text-xs text-gray-500">商品明細 *</label>
+          <span class="text-[10px] text-gray-400">bag 名稱可直接輸入</span>
+        </div>
+        <div id="sku-lines" class="space-y-1.5"></div>
+        <button onclick="addSkuLine()"
+          class="mt-1.5 w-full text-xs border border-dashed border-gray-300 rounded-lg py-1.5 text-gray-400 hover:border-amber-400 hover:text-amber-500 transition-colors">
+          ＋ 加入商品
+        </button>
+      </div>
+      <button onclick="saveOrder()"
+        class="w-full bg-amber-500 text-white text-sm font-semibold rounded-lg py-2 hover:bg-amber-600 transition-colors">
+        ✅ 新增 Order
+      </button>
+      <div id="add-msg" class="text-xs font-semibold min-h-[16px]"></div>
+    </div>
+
+    <!-- Cash Flow Panel -->
+    <div class="bg-white rounded-xl border p-4 space-y-3">
+      <h3 class="font-semibold text-sm text-gray-700">💵 Cash Flow</h3>
+      <div class="text-center py-1">
+        <div class="text-3xl font-bold text-amber-500" id="cf-balance">$—</div>
+        <div class="text-xs text-gray-400 mt-0.5">現時結餘</div>
+      </div>
+      <div class="bg-amber-50 rounded-lg p-3 text-xs space-y-1 max-h-48 overflow-y-auto" id="cf-list">
+        <div class="text-center text-gray-400">今日未有現金交易</div>
+      </div>
+      <button onclick="doClear()"
+        class="w-full bg-red-500 text-white text-xs font-bold rounded-lg py-2.5 hover:bg-red-600 transition-colors">
+        🔴 清機 · Cash Flow → $0.00
+      </button>
+      <p class="text-[10px] text-gray-400 text-center leading-4">清機後現金流重置為 $0.00<br>所有銷售記錄不受影響</p>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: Orders Table -->
+  <div class="flex-1 min-w-0">
+    <div class="bg-white rounded-xl border overflow-hidden">
+      <div class="px-4 py-3 border-b flex items-center justify-between">
+        <span class="font-semibold text-sm text-gray-700" id="table-title">🏪 CWB 銷售記錄</span>
+        <span class="text-xs text-gray-400" id="rec-count">—</span>
+      </div>
+      <div class="overflow-x-auto max-h-[62vh] overflow-y-auto">
+        <table class="w-full text-xs">
+          <thead class="bg-gray-50 sticky top-0 z-10">
+            <tr>
+              <th class="w-7 px-1 py-2.5"></th>
+              <th class="text-left px-3 py-2.5 text-gray-500 font-semibold whitespace-nowrap">日期</th>
+              <th class="text-left px-3 py-2.5 text-gray-500 font-semibold whitespace-nowrap">Order No.</th>
+              <th class="text-left px-3 py-2.5 text-gray-500 font-semibold">商品 SKU</th>
+              <th class="text-left px-3 py-2.5 text-gray-500 font-semibold whitespace-nowrap">付款</th>
+              <th class="text-right px-3 py-2.5 text-gray-500 font-semibold whitespace-nowrap">E-Pay</th>
+              <th class="text-right px-3 py-2.5 text-gray-500 font-semibold">Cash</th>
+              <th class="text-right px-3 py-2.5 text-gray-500 font-semibold whitespace-nowrap">Cash Flow</th>
+              <th class="text-left px-3 py-2.5 text-gray-500 font-semibold">備注</th>
+              <th class="px-2 py-2.5"></th>
+            </tr>
+          </thead>
+          <tbody id="orders-tbody">
+            <tr><td colspan="10" class="text-center text-gray-400 py-12">載入中…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CHARTS ══ -->
+<div class="p-4 max-w-screen-2xl mx-auto space-y-4">
+  <h2 class="font-bold text-gray-700">📈 數據分析</h2>
+  <div class="grid grid-cols-3 gap-4">
+    <div class="col-span-2 bg-white rounded-xl border p-4">
+      <h3 class="font-semibold text-sm text-gray-600 mb-3">每日銷售趨勢</h3>
+      <canvas id="chart-trend"></canvas>
+    </div>
+    <div class="bg-white rounded-xl border p-4">
+      <h3 class="font-semibold text-sm text-gray-600 mb-3">付款方式佔比（金額）</h3>
+      <canvas id="chart-pay"></canvas>
+    </div>
+  </div>
+  <div class="bg-white rounded-xl border p-4">
+    <h3 class="font-semibold text-sm text-gray-600 mb-3">Top 10 暢銷 SKU（數量）</h3>
+    <canvas id="chart-sku" style="max-height:260px;"></canvas>
+  </div>
+</div>
+
+<!-- ══ CSV IMPORT MODAL ══ -->
+<div id="csvModal" style="display:none;"
+  class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col" style="max-height:88vh;">
+    <div class="flex items-center justify-between px-5 py-4 border-b flex-shrink-0">
+      <div>
+        <h2 class="font-semibold text-base">📥 Import CSV</h2>
+        <p class="text-xs text-gray-400 mt-0.5">支援 Eurekakids CWB Shop Sales Record 月報格式</p>
+      </div>
+      <button onclick="closeCsvModal()" class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+    </div>
+    <div class="p-5 space-y-4 overflow-y-auto flex-1">
+      <div class="bg-blue-50 border border-blue-100 rounded-lg px-4 py-3 text-xs text-blue-700 space-y-1.5">
+        <div class="font-semibold">支援格式：Eurekakids CWB Shop Sales Record</div>
+        <div>📌 自動解析 "17 August" 日期、多行 SKU、e6620*2 數量、HK$ 金額</div>
+        <div>📌 bag / 無 SKU 商品名稱自動識別，Cash Flow 欄位有值時直接採用</div>
+        <div class="pt-1 border-t border-blue-200 flex items-center gap-2">
+          <span>📄 首次使用？</span>
+          <button onclick="downloadImportTemplate()"
+            class="underline font-bold hover:text-blue-900 transition-colors">
+            下載 CSV 範本
+          </button>
+          <span class="text-blue-400">（含欄位說明及示例數據）</span>
+        </div>
+      </div>
+      <div>
+        <div class="text-sm font-semibold text-gray-600 mb-2">選擇 CSV 檔案</div>
+        <input type="file" id="csv-file" accept=".csv" onchange="previewCsv()"
+          class="w-full text-xs border rounded-lg px-3 py-2">
+      </div>
+      <div id="csv-preview-wrap" class="hidden">
+        <div class="text-sm font-semibold text-gray-600 mb-2">預覽（前 5 筆）</div>
+        <div class="overflow-x-auto border rounded-lg">
+          <table id="csv-preview-tbl" class="w-full text-xs"></table>
+        </div>
+        <div class="mt-1.5 text-xs text-gray-500" id="csv-row-label"></div>
+      </div>
+      <div id="csv-prog-wrap" class="hidden space-y-2">
+        <div class="flex justify-between text-xs text-gray-500">
+          <span id="csv-prog-txt">處理中…</span>
+          <span id="csv-prog-pct" class="font-mono font-bold"></span>
+        </div>
+        <div class="w-full bg-gray-100 rounded-full h-2.5">
+          <div id="csv-prog-bar" class="bg-amber-500 h-2.5 rounded-full transition-all" style="width:0%"></div>
+        </div>
+      </div>
+      <div id="csv-result" class="hidden text-xs rounded-lg px-4 py-3"></div>
+    </div>
+    <div class="px-5 py-4 border-t flex gap-2 justify-end bg-gray-50 rounded-b-2xl flex-shrink-0">
+      <button onclick="downloadImportTemplate()"
+        class="text-xs border border-blue-200 text-blue-600 rounded-lg px-4 py-2 hover:bg-blue-50 font-semibold">
+        📄 下載範本
+      </button>
+      <button onclick="closeCsvModal()"
+        class="text-xs border rounded-lg px-4 py-2 hover:bg-gray-100">取消</button>
+      <button id="csv-btn" onclick="importCsv()" disabled
+        class="text-xs bg-amber-500 text-white rounded-lg px-5 py-2 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed font-medium">
+        🚀 開始導入
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════
+//  CONSTANTS
+// ════════════════════════════════
+const STORES = [
+  { id:'CWB', label:'CWB 銅鑼灣', color:'#f59e0b', emoji:'🏪' },
+]
+
+const PAY_METHODS = [
+  { id:'Visa',       label:'Visa',     bg:'#1A237E', fg:'#fff' },   // 深靛藍
+  { id:'Mastercard', label:'MC',       bg:'#B71C1C', fg:'#fff' },   // 暗酒紅
+  { id:'AE',         label:'AE',       bg:'#006064', fg:'#fff' },   // 深青 teal
+  { id:'Alipay',     label:'Alipay',   bg:'#0277BD', fg:'#fff' },   // 亮中藍
+  { id:'銀聯',       label:'銀聯',     bg:'#E53935', fg:'#fff' },   // 純亮紅
+  { id:'Payme',      label:'Payme',    bg:'#E91E8C', fg:'#fff' },   // 品紅 magenta
+  { id:'WeChat Pay', label:'WeChat',   bg:'#2E7D32', fg:'#fff' },   // 深綠
+  { id:'雲閃付',     label:'雲閃付',   bg:'#7B1FA2', fg:'#fff' },   // 中紫
+  { id:'八達通',     label:'八達通',   bg:'#E65100', fg:'#fff' },   // 深橙
+  { id:'FPS',        label:'FPS',      bg:'#F9A825', fg:'#212121' },// 琥珀黃（深字）
+  { id:'Cash',       label:'💵 Cash',  bg:'#558B2F', fg:'#fff' },   // 橄欖綠
+]
+
+const MONTHS = {
+  january:1,february:2,march:3,april:4,may:5,june:6,
+  july:7,august:8,september:9,october:10,november:11,december:12,
+  jan:1,feb:2,mar:3,apr:4,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12
+}
+
+// ════════════════════════════════
+//  STATE
+// ════════════════════════════════
+let curStore   = 'CWB'
+let curPeriod  = 'month'
+let dateFrom   = ''
+let dateTo     = ''
+let allOrders  = []
+let filtered   = []
+let products   = []
+let curPay     = 'Cash'
+let skuLines   = []
+let expanded   = new Set()
+let csvParsed  = []
+let chartTrend = null, chartPay = null, chartSku = null
+
+const todayStr = () => new Date().toISOString().split('T')[0]
+const fmtN     = n  => Number(n).toLocaleString('en-HK', { minimumFractionDigits:2 })
+const esc      = s  => (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+
+// ════════════════════════════════
+//  INIT
+// ════════════════════════════════
+document.addEventListener('DOMContentLoaded', async () => {
+  buildStoreTabs()
+  buildPayPills()
+  initSkuLines()
+  document.getElementById('f-date').value = todayStr()
+  setPeriod('month')
+  loadProducts()
+})
+
+// ════════════════════════════════
+//  STORE TABS
+// ════════════════════════════════
+function buildStoreTabs() {
+  document.getElementById('store-tabs').innerHTML = STORES.map(s => `
+    <button class="stab ${s.id===curStore?'active':''}" style="--tc:${s.color}" onclick="switchStore('${s.id}')">
+      ${s.emoji} ${s.label}
+    </button>`).join('')
+}
+function switchStore(id) { curStore=id; buildStoreTabs(); loadData() }
+
+// ════════════════════════════════
+//  PAY PILLS
+// ════════════════════════════════
+function buildPayPills() {
+  document.getElementById('pay-pills').innerHTML = PAY_METHODS.map(p => `
+    <span class="pay-pill ${p.id===curPay?'sel':'dim'}"
+      data-pay="${p.id}" style="background:${p.bg};color:${p.fg}"
+      onclick="selectPay('${p.id}')">${p.label}</span>`).join('')
+}
+function selectPay(id) {
+  curPay = id
+  document.querySelectorAll('.pay-pill').forEach(el => {
+    el.classList.toggle('sel', el.dataset.pay === id)
+    el.classList.toggle('dim', el.dataset.pay !== id)
+  })
+}
+
+// ════════════════════════════════
+//  DATE PERIOD
+// ════════════════════════════════
+function setPeriod(p) {
+  curPeriod = p
+  document.querySelectorAll('.pbtn').forEach(b => b.classList.toggle('active', b.dataset.p === p))
+  const t = new Date(), fmt = d => d.toISOString().split('T')[0]
+  if (p === 'today') {
+    dateFrom = dateTo = fmt(t)
+  } else if (p === 'week') {
+    const mon = new Date(t); mon.setDate(t.getDate() - ((t.getDay()+6)%7))
+    const sun = new Date(mon); sun.setDate(mon.getDate() + 6)
+    dateFrom = fmt(mon); dateTo = fmt(sun)
+  } else if (p === 'month') {
+    dateFrom = fmt(new Date(t.getFullYear(), t.getMonth(), 1))
+    dateTo   = fmt(new Date(t.getFullYear(), t.getMonth()+1, 0))
+  } else if (p === 'custom') {
+    document.getElementById('custom-range').classList.remove('hidden'); return
+  }
+  document.getElementById('custom-range').classList.add('hidden')
+  document.getElementById('date-from').value = dateFrom
+  document.getElementById('date-to').value   = dateTo
+  document.getElementById('range-label').textContent = `${dateFrom} → ${dateTo}`
+  loadData()
+}
+function applyCustom() {
+  dateFrom = document.getElementById('date-from').value
+  dateTo   = document.getElementById('date-to').value
+  if (!dateFrom || !dateTo) return
+  document.getElementById('range-label').textContent = `${dateFrom} → ${dateTo}`
+  loadData()
+}
+
+// ════════════════════════════════
+//  LOAD DATA
+// ════════════════════════════════
+async function loadData() {
+  if (curPeriod === 'custom') {
+    dateFrom = document.getElementById('date-from').value
+    dateTo   = document.getElementById('date-to').value
+    if (!dateFrom || !dateTo) return
+  }
+  if (!dateFrom || !dateTo) return
+
+  try {
+    const [orders, cfRow, todayRecs] = await Promise.all([
+      DB._supabaseFetch('store_orders', {
+        filter: `?store_code=eq.${curStore}&date=gte.${dateFrom}&date=lte.${dateTo}`
+               +`&select=*,store_order_items(*)&order=date.desc,created_at.desc&limit=500`
+      }),
+      DB._supabaseFetch('store_orders', {
+        filter: `?store_code=eq.${curStore}&order=created_at.desc&limit=1`
+      }),
+      DB._supabaseFetch('store_orders', {
+        filter: `?store_code=eq.${curStore}&date=eq.${todayStr()}&order=created_at.asc&limit=200`
+      }),
+    ])
+
+    allOrders = orders || []
+    const currentCf = cfRow?.[0]?.cash_flow ?? 0
+
+    filterOrders()
+    renderStats(currentCf)
+    renderCashFlow(currentCf, todayRecs || [])
+    renderCharts()
+
+    const s = STORES.find(x => x.id === curStore)
+    document.getElementById('table-title').textContent = `${s?.emoji} ${s?.label} 銷售記錄`
+  } catch(e) {
+    console.error('loadData:', e)
+  }
+}
+
+// ════════════════════════════════
+//  FILTER
+// ════════════════════════════════
+function filterOrders() {
+  const q = (document.getElementById('q-search')?.value || '').toLowerCase().trim()
+  filtered = q
+    ? allOrders.filter(o =>
+        (o.order_number||'').toLowerCase().includes(q) ||
+        (o.remarks||'').toLowerCase().includes(q) ||
+        (o.store_order_items||[]).some(i =>
+          (i.sku||'').toLowerCase().includes(q) ||
+          (i.product_name||'').toLowerCase().includes(q)
+        )
+      )
+    : [...allOrders]
+  renderTable()
+}
+
+// ════════════════════════════════
+//  TABLE
+// ════════════════════════════════
+function renderTable() {
+  document.getElementById('rec-count').textContent = filtered.length + ' 筆'
+  const tbody = document.getElementById('orders-tbody')
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="10" class="text-center text-gray-400 py-12">此期間沒有記錄</td></tr>`
+    return
+  }
+  const html = []
+  for (const o of filtered) {
+    const isClear = o.is_clear
+    const items   = o.store_order_items || []
+    const isOpen  = expanded.has(o.id)
+    const pm      = PAY_METHODS.find(p => p.id === o.payment_method)
+
+    const badge = isClear
+      ? `<span class="text-red-500 font-bold text-[11px]">🔴 清機</span>`
+      : pm
+        ? `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${pm.bg};color:${pm.fg}">${pm.label}</span>`
+        : (o.payment_method || '—')
+
+    const skuSummary = isClear ? '' : !items.length ? '—'
+      : items.slice(0,3).map(i => {
+          const s = i.sku || i.product_name || '—'
+          return i.qty > 1 ? `${s}×${i.qty}` : s
+        }).join(' / ') + (items.length > 3 ? ` …+${items.length-3}` : '')
+
+    const epayAmt = parseFloat(o.e_payment_received) || 0
+    const cashAmt = parseFloat(o.cash) || 0
+    const epay = epayAmt > 0
+      ? `<span class="text-purple-700 font-mono font-semibold">$${fmtN(epayAmt)}</span>`
+      : `<span class="text-gray-300">—</span>`
+    const cash = cashAmt > 0
+      ? `<span class="text-green-700 font-mono font-semibold">$${fmtN(cashAmt)}</span>`
+      : `<span class="text-gray-300">—</span>`
+    const cf = o.cash_flow != null
+      ? `<span class="font-mono font-bold text-amber-600">$${fmtN(o.cash_flow)}</span>`
+      : '—'
+
+    html.push(`
+      <tr class="ord-row border-b border-gray-100 ${isClear?'bg-red-50':''}" onclick="toggleOrder('${o.id}')">
+        <td class="px-1 py-2.5 text-center"><span class="ti ${isOpen?'open':''}" id="ti-${o.id}">▶</span></td>
+        <td class="px-3 py-2.5 text-gray-600 whitespace-nowrap">${o.date}</td>
+        <td class="px-3 py-2.5 font-mono text-gray-400">${o.order_number||'—'}</td>
+        <td class="px-3 py-2.5 text-gray-700 max-w-xs truncate">${esc(skuSummary)}</td>
+        <td class="px-3 py-2.5">${badge}</td>
+        <td class="px-3 py-2.5 text-right">${epay}</td>
+        <td class="px-3 py-2.5 text-right">${cash}</td>
+        <td class="px-3 py-2.5 text-right">${cf}</td>
+        <td class="px-3 py-2.5 text-gray-400 max-w-xs truncate" title="${esc(o.remarks||'')}">${esc(o.remarks||'')}</td>
+        <td class="px-2 py-2.5 text-center">
+          ${!isClear
+            ? `<button onclick="event.stopPropagation();deleteOrder('${o.id}')"
+                class="text-gray-300 hover:text-red-500 transition-colors">✕</button>`
+            : ''}
+        </td>
+      </tr>`)
+
+    if (!isClear && items.length) {
+      html.push(`
+        <tr id="items-${o.id}" class="item-sub ${isOpen?'':'hidden'}">
+          <td colspan="10" class="p-0">
+            <table class="w-full text-[11px] border-b-2 border-amber-100">
+              ${items.map(i => `
+                <tr class="border-t border-amber-50">
+                  <td class="pl-10 py-1.5 text-amber-300 w-8">└</td>
+                  <td class="px-3 py-1.5 font-mono font-bold text-amber-700 w-28">${esc(i.sku||'')}</td>
+                  <td class="px-3 py-1.5 text-gray-500">${esc(i.product_name||'')}</td>
+                  <td class="px-3 py-1.5 text-center font-bold text-gray-600 w-12">×${i.qty}</td>
+                  <td></td>
+                </tr>`).join('')}
+            </table>
+          </td>
+        </tr>`)
+    }
+  }
+  tbody.innerHTML = html.join('')
+}
+
+function toggleOrder(id) {
+  expanded.has(id) ? expanded.delete(id) : expanded.add(id)
+  document.getElementById(`items-${id}`)?.classList.toggle('hidden', !expanded.has(id))
+  const ti = document.getElementById(`ti-${id}`)
+  if (ti) ti.classList.toggle('open', expanded.has(id))
+}
+
+// ════════════════════════════════
+//  STATS
+// ════════════════════════════════
+function renderStats(currentCf) {
+  const real = allOrders.filter(o => !o.is_clear)
+  const qty  = real.flatMap(o => o.store_order_items||[]).reduce((s,i) => s+(i.qty||0), 0)
+  const epay = real.reduce((s,o) => s+(parseFloat(o.e_payment_received)||0), 0)
+  const cash = real.reduce((s,o) => s+(parseFloat(o.cash)||0), 0)
+  document.getElementById('s-orders').textContent   = real.length.toLocaleString()
+  document.getElementById('s-items').textContent    = qty.toLocaleString()
+  document.getElementById('s-epay').textContent     = '$'+fmtN(epay)
+  document.getElementById('s-cash').textContent     = '$'+fmtN(cash)
+  document.getElementById('s-total').textContent    = '$'+fmtN(epay+cash)
+  document.getElementById('s-cashflow').textContent = '$'+fmtN(currentCf)
+}
+
+// ════════════════════════════════
+//  CASH FLOW PANEL
+// ════════════════════════════════
+function renderCashFlow(currentCf, todayRecs) {
+  document.getElementById('cf-balance').textContent = '$'+fmtN(currentCf)
+  let lastClear = -1
+  todayRecs.forEach((r,i) => { if (r.is_clear) lastClear = i })
+  const cashRecs = todayRecs.slice(lastClear+1).filter(r => r.payment_method==='Cash' && !r.is_clear)
+  const list = document.getElementById('cf-list')
+  if (!cashRecs.length) {
+    list.innerHTML = `<div class="text-center text-gray-400 py-1">今日未有現金交易</div>`
+    return
+  }
+  const total = cashRecs.reduce((s,r) => s+(parseFloat(r.cash)||0), 0)
+  list.innerHTML = cashRecs.map(r => `
+    <div class="flex justify-between items-center py-0.5">
+      <span class="text-gray-500 truncate max-w-[120px]">${esc(r.order_number||r.date)}</span>
+      <span class="font-mono font-bold text-green-600 ml-2">+$${fmtN(r.cash)}</span>
+    </div>`).join('') + `
+    <div class="border-t border-amber-200 mt-1 pt-1 flex justify-between">
+      <span class="text-gray-600 font-semibold">今日合計</span>
+      <span class="font-mono font-bold text-amber-600">$${fmtN(total)}</span>
+    </div>`
+}
+
+// ════════════════════════════════
+//  SKU LINES (FORM)
+// ════════════════════════════════
+function initSkuLines() {
+  skuLines = [{ sku:'', name:'', qty:1 }]
+  renderSkuLines()
+}
+function addSkuLine() {
+  skuLines.push({ sku:'', name:'', qty:1 })
+  renderSkuLines()
+  setTimeout(() => {
+    const inputs = document.querySelectorAll('.sl-inp')
+    inputs[inputs.length-1]?.focus()
+  }, 50)
+}
+function removeSkuLine(i) {
+  skuLines.splice(i, 1)
+  if (!skuLines.length) skuLines = [{ sku:'', name:'', qty:1 }]
+  renderSkuLines()
+}
+function renderSkuLines() {
+  document.getElementById('sku-lines').innerHTML = skuLines.map((ln,i) => `
+    <div class="flex gap-1 items-center">
+      <div class="relative flex-1">
+        <input id="sl-${i}" type="text" autocomplete="off"
+          class="sl-inp w-full text-xs border rounded-lg px-2 py-2 font-mono focus:outline-none focus:ring-2 focus:ring-amber-300"
+          value="${esc(ln.name||ln.sku)}"
+          placeholder="SKU 或商品名稱（如 bag med RCB00002）"
+          oninput="onSlInput(${i},this.value)">
+        <div id="sl-dd-${i}"
+          class="hidden absolute z-50 w-full bg-white border border-amber-200 rounded-lg shadow-lg mt-0.5 max-h-36 overflow-y-auto text-xs"></div>
+      </div>
+      <input id="sl-q-${i}" type="number" min="1" value="${ln.qty}"
+        class="w-14 text-xs border rounded-lg px-1 py-2 text-center focus:outline-none focus:ring-2 focus:ring-amber-300"
+        onchange="skuLines[${i}].qty=parseInt(this.value)||1">
+      ${skuLines.length > 1
+        ? `<button onclick="removeSkuLine(${i})" class="w-5 text-gray-300 hover:text-red-400 text-base transition-colors">✕</button>`
+        : `<div class="w-5"></div>`}
+    </div>`).join('')
+}
+
+let slTimers = {}
+function onSlInput(i, val) {
+  const isSku = /^[A-Za-z0-9][A-Za-z0-9\-_]*$/.test(val)
+  skuLines[i].sku  = isSku ? val.toUpperCase() : null
+  skuLines[i].name = val
+  clearTimeout(slTimers[i])
+  const dd = document.getElementById(`sl-dd-${i}`)
+  if (!dd) return
+  if (val.length < 2) { dd.classList.add('hidden'); return }
+  slTimers[i] = setTimeout(() => {
+    const ql  = val.toLowerCase()
+    const res = products.filter(p =>
+      (p.sku||'').toLowerCase().includes(ql) ||
+      (p.name_zh||'').toLowerCase().includes(ql) ||
+      (p.name_en||'').toLowerCase().includes(ql)
+    ).slice(0, 6)
+    if (!res.length) { dd.classList.add('hidden'); return }
+    dd.innerHTML = res.map(p => `
+      <div class="px-3 py-2 hover:bg-amber-50 cursor-pointer border-b border-gray-50 last:border-0"
+           onclick="selSlSku(${i},'${(p.sku||'').replace(/'/g,"\\'")}','${(p.name_zh||p.name_en||'').replace(/'/g,"\\'")}')">
+        <div class="font-mono font-bold text-amber-700">${p.sku}</div>
+        <div class="text-gray-500 truncate">${p.name_zh||p.name_en||''}</div>
+      </div>`).join('')
+    dd.classList.remove('hidden')
+  }, 200)
+}
+function selSlSku(i, sku, name) {
+  skuLines[i].sku = sku; skuLines[i].name = name || sku
+  const inp = document.getElementById(`sl-${i}`)
+  if (inp) inp.value = sku
+  document.getElementById(`sl-dd-${i}`)?.classList.add('hidden')
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('[id^="sl-"]'))
+    document.querySelectorAll('[id^="sl-dd-"]').forEach(d => d.classList.add('hidden'))
+})
+
+// ════════════════════════════════
+//  SAVE ORDER
+// ════════════════════════════════
+async function saveOrder() {
+  const date    = document.getElementById('f-date').value
+  const order   = document.getElementById('f-order').value.trim()
+  const amount  = parseFloat(document.getElementById('f-amount').value)
+  const remarks = document.getElementById('f-remarks').value.trim()
+
+  if (!date)                    { showMsg('err','請填寫日期'); return }
+  if (isNaN(amount)||amount<=0) { showMsg('err','請填寫有效金額'); return }
+  const validLines = skuLines.filter(l => l.sku || l.name)
+  if (!validLines.length)       { showMsg('err','請至少加入一項商品'); return }
+
+  const isCash = curPay === 'Cash'
+  try {
+    showMsg('warn','儲存中…')
+
+    const cfRow = await DB._supabaseFetch('store_orders', {
+      filter: `?store_code=eq.${curStore}&order=created_at.desc&limit=1`
+    })
+    const prevCf  = cfRow?.[0]?.cash_flow ?? 0
+    const newCf   = isCash ? prevCf + amount : prevCf
+    const orderId = crypto.randomUUID()
+
+    await DB._supabaseFetch('store_orders', { method:'POST', body:{
+      id:                  orderId,
+      store_code:          curStore,
+      date,
+      order_number:        order || null,
+      payment_method:      curPay,
+      e_payment_received:  isCash ? 0 : amount,
+      cash:                isCash ? amount : 0,
+      cash_flow:           newCf,
+      remarks:             remarks || null,
+      is_clear:            false,
+    }})
+
+    await DB._supabaseFetch('store_order_items', { method:'POST',
+      body: validLines.map(l => ({
+        order_id:     orderId,
+        sku:          l.sku  || null,
+        product_name: l.name || null,
+        qty:          l.qty,
+      }))
+    })
+
+    showMsg('ok','✅ 已新增 Order')
+    ;['f-order','f-amount','f-remarks'].forEach(id => document.getElementById(id).value = '')
+    initSkuLines()
+    await loadData()
+  } catch(e) { showMsg('err','❌ '+e.message) }
+}
+
+function showMsg(type, txt) {
+  const el  = document.getElementById('add-msg')
+  const cls = { ok:'text-xs font-semibold text-green-600', warn:'text-xs font-semibold text-amber-600', err:'text-xs font-semibold text-red-600' }[type]
+  el.className = cls; el.textContent = txt
+  if (type === 'ok') setTimeout(() => el.textContent = '', 3000)
+}
+
+// ════════════════════════════════
+//  清機
+// ════════════════════════════════
+async function doClear() {
+  if (!confirm('確認清機？\nCash Flow 重置為 $0.00，銷售記錄不受影響')) return
+  try {
+    showMsg('warn','清機中…')
+    await DB._supabaseFetch('store_orders', { method:'POST', body:{
+      id:                  crypto.randomUUID(),
+      store_code:          curStore,
+      date:                todayStr(),
+      order_number:        null,
+      payment_method:      'Cash',
+      e_payment_received:  0,
+      cash:                0,
+      cash_flow:           0,
+      remarks:             null,
+      is_clear:            true,
+    }})
+    showMsg('ok','✅ 清機完成')
+    await loadData()
+  } catch(e) { showMsg('err','❌ '+e.message) }
+}
+
+// ════════════════════════════════
+//  DELETE
+// ════════════════════════════════
+async function deleteOrder(id) {
+  if (!confirm('確認刪除此 Order？（包括所有商品明細）')) return
+  try {
+    await DB._supabaseFetch('store_order_items', {
+      method: 'DELETE',
+      filter: `?order_id=eq.${encodeURIComponent(id)}`
+    })
+    await DB._supabaseFetch('store_orders', {
+      method: 'DELETE',
+      filter: `?id=eq.${encodeURIComponent(id)}`
+    })
+    await loadData()
+  } catch(e) { alert('刪除失敗：'+e.message) }
+}
+
+// ════════════════════════════════
+//  PRODUCTS AUTOCOMPLETE
+// ════════════════════════════════
+async function loadProducts() {
+  try { products = await DB.getProducts() || [] } catch(e) { products = [] }
+}
+
+// ════════════════════════════════
+//  CHARTS
+// ════════════════════════════════
+function renderCharts() { renderTrend(); renderPayChart(); renderSkuChart() }
+
+function renderTrend() {
+  const real = allOrders.filter(o => !o.is_clear)
+  const bd   = {}
+  real.forEach(o => {
+    if (!bd[o.date]) bd[o.date] = { amt:0, qty:0 }
+    bd[o.date].amt += (parseFloat(o.e_payment_received)||0) + (parseFloat(o.cash)||0)
+    bd[o.date].qty += (o.store_order_items||[]).reduce((s,i) => s+(i.qty||0), 0)
+  })
+  const dates = Object.keys(bd).sort()
+  if (chartTrend) chartTrend.destroy()
+  chartTrend = new Chart(document.getElementById('chart-trend'), {
+    type: 'line',
+    data: { labels: dates, datasets: [
+      { label:'銷售金額(HKD)', data:dates.map(d=>bd[d].amt), borderColor:'#f59e0b',
+        backgroundColor:'#f59e0b1a', fill:true, tension:0.4, yAxisID:'yA',
+        pointRadius: dates.length > 20 ? 2 : 4 },
+      { label:'商品件數', data:dates.map(d=>bd[d].qty), borderColor:'#9ca3af',
+        borderDash:[4,4], tension:0.4, yAxisID:'yQ',
+        pointRadius: dates.length > 20 ? 2 : 4 },
+    ]},
+    options: {
+      responsive: true, interaction:{ mode:'index', intersect:false },
+      scales: {
+        yA:{ type:'linear', position:'left',
+          ticks:{ callback:v=>'$'+v.toLocaleString(), font:{size:10} }, grid:{color:'#f3f4f6'} },
+        yQ:{ type:'linear', position:'right',
+          grid:{drawOnChartArea:false}, ticks:{font:{size:10}} },
+        x:{  ticks:{ font:{size:10}, maxTicksLimit:16 } }
+      },
+      plugins:{ legend:{ labels:{ font:{size:11}, boxWidth:12 } } }
+    }
+  })
+}
+
+function renderPayChart() {
+  const real = allOrders.filter(o => !o.is_clear)
+  const bp   = {}
+  real.forEach(o => {
+    const m = o.payment_method || '?'
+    bp[m] = (bp[m]||0) + (parseFloat(o.e_payment_received)||0) + (parseFloat(o.cash)||0)
+  })
+  const labels = Object.keys(bp)
+  const data   = labels.map(l => bp[l])
+  const colors = labels.map(l => PAY_METHODS.find(p => p.id===l)?.bg || '#9ca3af')
+  if (chartPay) chartPay.destroy()
+  chartPay = new Chart(document.getElementById('chart-pay'), {
+    type: 'doughnut',
+    data: { labels, datasets:[{ data, backgroundColor:colors, borderWidth:2, borderColor:'#fff' }] },
+    options: {
+      responsive: true,
+      plugins: {
+        legend:{ position:'bottom', labels:{ font:{size:10}, boxWidth:10, padding:6 } },
+        tooltip:{ callbacks:{ label:c=>`${c.label}: $${Number(c.raw).toLocaleString('en-HK',{minimumFractionDigits:2})}` } }
+      }
+    }
+  })
+}
+
+function renderSkuChart() {
+  const bq = {}
+  allOrders.filter(o => !o.is_clear)
+    .flatMap(o => o.store_order_items || [])
+    .forEach(i => { if(i.sku) bq[i.sku] = (bq[i.sku]||0) + (i.qty||0) })
+  const top10 = Object.entries(bq).sort((a,b) => b[1]-a[1]).slice(0,10)
+  if (chartSku) chartSku.destroy()
+  chartSku = new Chart(document.getElementById('chart-sku'), {
+    type: 'bar',
+    data: { labels:top10.map(([k])=>k), datasets:[{
+      label:'數量', data:top10.map(([,v])=>v), backgroundColor:'#f59e0bcc', borderRadius:4
+    }]},
+    options: {
+      indexAxis: 'y', responsive:true,
+      plugins:{ legend:{ display:false } },
+      scales:{
+        x:{ ticks:{font:{size:10}}, grid:{color:'#f3f4f6'} },
+        y:{ ticks:{font:{size:10}} }
+      }
+    }
+  })
+}
+
+// ════════════════════════════════
+//  EXPORT HELPERS
+// ════════════════════════════════
+function weekStart(ds) {
+  const d = new Date(ds), day = d.getDay()
+  d.setDate(d.getDate() - (day===0 ? 6 : day-1))
+  return d.toISOString().split('T')[0]
+}
+function weekLabel(ds) {
+  const ws = weekStart(ds), we = new Date(ws)
+  we.setDate(we.getDate() + 6)
+  return `${ws} ~ ${we.toISOString().split('T')[0]}`
+}
+
+function getExportFlat() {
+  const rows = []
+  allOrders.filter(o => !o.is_clear).forEach(o => {
+    const items = o.store_order_items || []
+    if (!items.length) {
+      rows.push({
+        '週次': weekLabel(o.date), '日期':o.date, 'Order No.':o.order_number||'',
+        'SKU':'', '商品名稱':'', '數量':'',
+        '付款方式':o.payment_method,
+        'E-Payment(HKD)': parseFloat(o.e_payment_received)||0,
+        'Cash(HKD)':      parseFloat(o.cash)||0,
+        'Cash Flow':      parseFloat(o.cash_flow)||0,
+        '備注':o.remarks||''
+      })
+    } else {
+      items.forEach((it, idx) => {
+        rows.push({
+          '週次':           idx===0 ? weekLabel(o.date) : '',
+          '日期':           idx===0 ? o.date            : '',
+          'Order No.':      idx===0 ? (o.order_number||''): '',
+          'SKU':            it.sku||'',
+          '商品名稱':       it.product_name||'',
+          '數量':           it.qty,
+          '付款方式':       idx===0 ? o.payment_method  : '',
+          'E-Payment(HKD)': idx===0 ? (parseFloat(o.e_payment_received)||0) : '',
+          'Cash(HKD)':      idx===0 ? (parseFloat(o.cash)||0) : '',
+          'Cash Flow':      idx===0 ? (parseFloat(o.cash_flow)||0) : '',
+          '備注':           idx===0 ? (o.remarks||'')    : '',
+        })
+      })
+    }
+  })
+  return rows
+}
+
+function getMonthlySummary() {
+  const real = allOrders.filter(o => !o.is_clear)
+  const bw   = {}
+  real.forEach(o => {
+    const wl = weekLabel(o.date)
+    if (!bw[wl]) {
+      bw[wl] = { '週次':wl }
+      PAY_METHODS.forEach(p => bw[wl][p.label] = 0)
+      bw[wl]['合計'] = 0
+    }
+    const pm  = PAY_METHODS.find(p => p.id === o.payment_method)
+    const amt = (parseFloat(o.e_payment_received)||0) + (parseFloat(o.cash)||0)
+    if (pm) bw[wl][pm.label] += amt
+    bw[wl]['合計'] += amt
+  })
+  return Object.values(bw)
+}
+
+function exportCsv() {
+  const rows = getExportFlat()
+  if (!rows.length) { alert('沒有數據可匯出'); return }
+  const h   = Object.keys(rows[0])
+  const csv = [
+    h.join(','),
+    ...rows.map(r => h.map(k => `"${String(r[k]).replace(/"/g,'""')}"`).join(','))
+  ].join('\n')
+  dlFile(new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8;'}),
+    `store_${curStore}_${dateFrom}_${dateTo}.csv`)
+}
+
+function exportExcel() {
+  const rows = getExportFlat()
+  const summ = getMonthlySummary()
+  if (!rows.length) { alert('沒有數據可匯出'); return }
+  const wb = XLSX.utils.book_new()
+  const s1 = []; let lastW = null
+  rows.forEach(r => {
+    if (r['週次'] && r['週次'] !== lastW) { if (lastW) s1.push({}); lastW = r['週次'] }
+    s1.push(r)
+  })
+  const ws1 = XLSX.utils.json_to_sheet(s1)
+  ws1['!cols'] = [{wch:22},{wch:10},{wch:10},{wch:14},{wch:18},{wch:6},{wch:14},{wch:14},{wch:12},{wch:12},{wch:22}]
+  XLSX.utils.book_append_sheet(wb, ws1, '銷售明細')
+  if (summ.length) {
+    const ws2 = XLSX.utils.json_to_sheet(summ)
+    XLSX.utils.book_append_sheet(wb, ws2, '月結總覽')
+  }
+  XLSX.writeFile(wb, `store_${curStore}_${dateFrom}_${dateTo}.xlsx`)
+}
+
+function exportPdf() {
+  const rows = getExportFlat()
+  const summ = getMonthlySummary()
+  if (!rows.length) { alert('沒有數據可匯出'); return }
+  const { jsPDF } = window.jspdf
+  const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' })
+  const bw = {}
+  rows.forEach(r => { const w = r['週次']||'—'; if (!bw[w]) bw[w]=[]; bw[w].push(r) })
+  const cols = ['日期','Order No.','SKU','商品名稱','數量','付款方式','E-Payment(HKD)','Cash(HKD)','備注']
+  doc.setFontSize(13)
+  doc.text(`門市銷售記錄 · ${curStore}  ${dateFrom} ~ ${dateTo}`, 14, 14)
+  doc.setFontSize(8); doc.setTextColor(120)
+  doc.text(`匯出：${new Date().toLocaleDateString('zh-HK')}`, 14, 20)
+  doc.setTextColor(0)
+  let firstPage = true
+  Object.entries(bw).forEach(([w, wrows]) => {
+    if (!firstPage) doc.addPage()
+    const isFirst = firstPage; firstPage = false
+    doc.setFontSize(9); doc.setTextColor(180, 90, 0)
+    doc.text(`📅 ${w}`, 14, isFirst ? 27 : 15)
+    doc.setTextColor(0)
+    doc.autoTable({
+      head:  [cols],
+      body:  wrows.map(r => cols.map(c => String(r[c]??''))),
+      startY: isFirst ? 32 : 20,
+      styles:             { fontSize:7.5, cellPadding:1.8 },
+      headStyles:         { fillColor:[245,158,11], textColor:255, fontStyle:'bold' },
+      alternateRowStyles: { fillColor:[255,251,235] },
+      margin:             { left:14, right:14 },
+    })
+  })
+  if (summ.length) {
+    doc.addPage()
+    doc.setFontSize(13); doc.setTextColor(0)
+    doc.text('月結總覽 · 按週分組', 14, 14)
+    const sc = Object.keys(summ[0])
+    doc.autoTable({
+      head:  [sc],
+      body:  summ.map(r => sc.map(c => String(r[c]??''))),
+      startY: 20,
+      styles:     { fontSize:8, cellPadding:2 },
+      headStyles: { fillColor:[245,158,11], textColor:255, fontStyle:'bold' },
+    })
+  }
+  doc.save(`store_${curStore}_${dateFrom}_${dateTo}.pdf`)
+}
+
+function dlFile(blob, name) {
+  const url = URL.createObjectURL(blob)
+  const a   = document.createElement('a')
+  a.href = url; a.download = name; a.click()
+  URL.revokeObjectURL(url)
+}
+
+// ════════════════════════════════
+//  下載 CSV 導入範本
+// ════════════════════════════════
+function downloadImportTemplate() {
+  const headerComment = [
+    '# 日期：YYYY-MM-DD 或 "17 August" 格式',
+    '# Order No.（4位以上數字）',
+    '# SKU 或商品名稱（多件用換行，數量用 SKU*2 格式）',
+    '# 付款方式：Cash / Visa / Mastercard / AE / Alipay / 銀聯 / Payme / WeChat Pay / 雲閃付 / 八達通 / FPS',
+    '# E-Payment 金額（非現金填此欄）',
+    '# Cash 金額（現金填此欄）',
+    '# 備注（可留空）',
+    '# Cash Flow（可留空，系統自動累計）',
+  ]
+  const headers  = ['date','order_number','sku','payment_method','e_payment_received','cash','remarks','cash_flow']
+  const examples = [
+    ['2026-10-01','13001','E6620',         'Visa',       '299.00','',      '',               ''],
+    ['2026-10-01','13002','E6620*2',        'Cash',       '',     '598.00','',               '598.00'],
+    ['2026-10-01','13003','RCB00002',       'Alipay',     '199.00','',     'new member 10%', ''],
+    ['2026-10-01','13004','bag medium',     'Cash',       '',     '150.00','',               '748.00'],
+    ['2026-10-02','13005','E1000\nE6620',   'Mastercard', '450.00','',     '',               ''],
+    ['2026-10-02','13006','RCB00005*3',     'Payme',      '270.00','',     '買三送一',        ''],
+    ['2026-10-02','13007','E2050',          'Cash',       '',     '320.00','',               '1068.00'],
+    ['2026-10-03','13008','bag large',      'WeChat Pay', '280.00','',     '',               ''],
+    ['2026-10-03','13009','E6620\nE2050*2', 'Visa',       '899.00','',     'VIP discount',   ''],
+    ['2026-10-03','13010','RCB00002',       'Cash',       '',     '199.00','',               '1267.00'],
+  ]
+  const lines = [
+    ...headerComment.map(c => `"${c}"`),
+    headers.join(','),
+    ...examples.map(row => row.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(','))
+  ]
+  dlFile(new Blob(['\uFEFF'+lines.join('\n')], {type:'text/csv;charset=utf-8;'}),
+    'import_template_store_orders.csv')
+}
+
+// ════════════════════════════════
+//  CSV IMPORT MODAL
+// ════════════════════════════════
+function openCsvModal() {
+  document.getElementById('csvModal').style.display = 'flex'
+  ;['csv-preview-wrap','csv-prog-wrap','csv-result'].forEach(id =>
+    document.getElementById(id).classList.add('hidden'))
+  document.getElementById('csv-btn').disabled = true
+  document.getElementById('csv-file').value   = ''
+  csvParsed = []
+}
+function closeCsvModal() {
+  document.getElementById('csvModal').style.display = 'none'
+}
+
+function previewCsv() {
+  const file = document.getElementById('csv-file').files[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload  = e => parseCsvContent(e.target.result)
+  reader.readAsText(file, 'UTF-8')
+}
+
+function parseCsvText(text) {
+  const rows = []; let row = [], cur = '', inQ = false
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i], nx = text[i+1]
+    if (ch === '"') { if (inQ && nx === '"') { cur += '"'; i++ } else inQ = !inQ }
+    else if (ch === ',' && !inQ) { row.push(cur); cur = '' }
+    else if ((ch === '\n' || ch === '\r') && !inQ) {
+      if (ch === '\r' && nx === '\n') i++
+      row.push(cur); rows.push(row); row = []; cur = ''
+    } else cur += ch
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row) }
+  return rows.filter(r => r.some(c => (c||'').trim()))
+}
+
+function parseHkAmt(s) {
+  if (!s) return null
+  const n = parseFloat(s.replace(/HK\$|,|\s/gi,''))
+  return isNaN(n) ? null : n
+}
+
+function parseMonthDate(s, yr) {
+  s = (s||'').trim()
+  if (!s) return null
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10)
+  const m = s.match(/^(\d{1,2})\s+([A-Za-z]+)$/i)
+  if (m) {
+    const mo = MONTHS[m[2].toLowerCase()]
+    if (mo) return `${yr||new Date().getFullYear()}-${String(mo).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`
+  }
+  return null
+}
+
+function parseSkuCell(txt) {
+  return (txt||'').split('\n').map(s => s.trim()).filter(Boolean).map(s => {
+    const m   = s.match(/^(.+?)\*(\d+)$/)
+    const raw = m ? m[1].trim() : s
+    const qty = m ? parseInt(m[2]) : 1
+    const isSku = /^[A-Za-z0-9][A-Za-z0-9\-_]*$/.test(raw)
+    return { sku: isSku ? raw.toUpperCase() : null, name: raw, qty }
+  })
+}
+
+function parseCsvContent(text) {
+  const rows = parseCsvText(text)
+  if (!rows.length) return
+
+  let yr = new Date().getFullYear()
+  const hdr = rows.slice(0,3).map(r => r.join(' ')).join(' ')
+  const yrM = hdr.match(/\b(20\d{2})\b/)
+  if (yrM) yr = parseInt(yrM[1])
+
+  csvParsed = []
+  let lastDate = ''
+
+  for (const row of rows) {
+    if (!row.join('').trim()) continue
+    const first = (row[0]||'').trim()
+    if (/^#/.test(first))                                        continue
+    if (/^(date|order|sku|week|month|total|合計)/i.test(first)) continue
+    if (/^Week\s*\d/i.test(first))                              continue
+
+    const d = parseMonthDate(row[0], yr) || parseMonthDate(row[1], yr)
+    if (d) lastDate = d
+    if (!lastDate) continue
+
+    let orderNum = ''
+    for (const c of [row[1], row[2]]) {
+      if (/^\d{4,}$/.test((c||'').trim())) { orderNum = (c||'').trim(); break }
+    }
+
+    const skuTxt  = row[2] || ''
+    const payRaw  = (row[3]||'').trim()
+    const epayRaw = row[4] || ''
+    const cashRaw = row[5] || ''
+    const remarks = (row[6]||'').trim()
+    const cfRaw   = row[7] || ''
+
+    if (!skuTxt && !payRaw) continue
+
+    const payMap = {
+      'visa':'Visa','mastercard':'Mastercard','mc':'Mastercard',
+      'ae':'AE','amex':'AE','american express':'AE',
+      'alipay':'Alipay','alipay+':'Alipay',
+      '銀聯':'銀聯','unionpay':'銀聯',
+      'payme':'Payme',
+      'wechat':'WeChat Pay','wechat pay':'WeChat Pay',
+      '雲閃付':'雲閃付',
+      '八達通':'八達通','octopus':'八達通',
+      'fps':'FPS','cash':'Cash','現金':'Cash'
+    }
+    const pay   = payMap[payRaw.toLowerCase()] || payRaw || 'Cash'
+    const epay  = parseHkAmt(epayRaw)
+    const cash  = parseHkAmt(cashRaw)
+    const cf    = parseHkAmt(cfRaw)
+    const amt   = epay ?? cash ?? 0
+    const items = parseSkuCell(skuTxt)
+
+    csvParsed.push({
+      date:               lastDate,
+      order_number:       orderNum || null,
+      payment_method:     pay,
+      e_payment_received: pay !== 'Cash' ? amt : 0,
+      cash:               pay === 'Cash' ? amt : 0,
+      cash_flow:          cf,
+      remarks:            remarks || null,
+      items,
+    })
+  }
+
+  const wrap = document.getElementById('csv-preview-wrap')
+  const tbl  = document.getElementById('csv-preview-tbl')
+  document.getElementById('csv-row-label').textContent = `共解析 ${csvParsed.length} 筆 Order`
+
+  if (!csvParsed.length) {
+    wrap.classList.add('hidden')
+    document.getElementById('csv-btn').disabled = true
+    return
+  }
+
+  tbl.innerHTML = `
+    <thead class="bg-gray-50">
+      <tr>
+        <th class="px-2 py-1.5 text-left text-gray-500 font-semibold">日期</th>
+        <th class="px-2 py-1.5 text-left text-gray-500 font-semibold">Order No.</th>
+        <th class="px-2 py-1.5 text-left text-gray-500 font-semibold">SKU / 商品</th>
+        <th class="px-2 py-1.5 text-left text-gray-500 font-semibold">付款</th>
+        <th class="px-2 py-1.5 text-right text-gray-500 font-semibold">金額</th>
+        <th class="px-2 py-1.5 text-left text-gray-500 font-semibold">備注</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${csvParsed.slice(0,5).map(r => `
+        <tr class="border-t border-gray-100">
+          <td class="px-2 py-1.5 whitespace-nowrap">${r.date}</td>
+          <td class="px-2 py-1.5 font-mono">${r.order_number||'—'}</td>
+          <td class="px-2 py-1.5">
+            ${r.items.map(i =>
+              `<span class="font-mono text-amber-700">${esc(i.sku||i.name)}</span>${i.qty>1?`×${i.qty}`:''}`
+            ).join(' / ') || '—'}
+          </td>
+          <td class="px-2 py-1.5">${r.payment_method}</td>
+          <td class="px-2 py-1.5 text-right font-mono">$${fmtN((r.e_payment_received||0)+(r.cash||0))}</td>
+          <td class="px-2 py-1.5 text-gray-400">${esc(r.remarks||'')}</td>
+        </tr>`).join('')}
+    </tbody>`
+
+  wrap.classList.remove('hidden')
+  document.getElementById('csv-btn').disabled = false
+}
+
+// ════════════════════════════════
+//  CSV IMPORT（✅ 修正：body 語法正確）
+// ════════════════════════════════
+async function importCsv() {
+  if (!csvParsed.length) return
+  const btn = document.getElementById('csv-btn')
+  btn.disabled = true
+  document.getElementById('csv-prog-wrap').classList.remove('hidden')
+  document.getElementById('csv-result').classList.add('hidden')
+
+  const sorted = [...csvParsed].sort((a,b) =>
+    a.date.localeCompare(b.date) || (a.order_number||'').localeCompare(b.order_number||''))
+
+  let cfRows = []
+  try {
+    cfRows = await DB._supabaseFetch('store_orders', {
+      filter: `?store_code=eq.${curStore}&order=created_at.desc&limit=1`
+    })
+  } catch(e) {}
+  let runningCf = cfRows?.[0]?.cash_flow ?? 0
+
+  let ok = 0, fail = 0
+
+  for (let i = 0; i < sorted.length; i++) {
+    const r   = sorted[i]
+    const pct = Math.round((i / sorted.length) * 100)
+    document.getElementById('csv-prog-bar').style.width = pct + '%'
+    document.getElementById('csv-prog-pct').textContent = pct + '%'
+    document.getElementById('csv-prog-txt').textContent = `匯入中… ${i+1} / ${sorted.length}`
+
+    try {
+      if (r.payment_method === 'Cash' && r.cash > 0) {
+        runningCf = r.cash_flow != null ? r.cash_flow : runningCf + r.cash
+      } else {
+        runningCf = r.cash_flow != null ? r.cash_flow : runningCf
+      }
+
+      const orderId = crypto.randomUUID()
+
+      // ✅ 修正：body 物件語法正確，不再有 {...} 佔位符
+      await DB._supabaseFetch('store_orders', { method:'POST', body:{
+        id:                  orderId,
+        store_code:          curStore,
+        date:                r.date,
+        order_number:        r.order_number,
+        payment_method:      r.payment_method,
+        e_payment_received:  r.e_payment_received || 0,
+        cash:                r.cash || 0,
+        cash_flow:           runningCf,
+        remarks:             r.remarks,
+        is_clear:            false,
+      }})
+
+      if (r.items.length) {
+        await DB._supabaseFetch('store_order_items', { method:'POST',
+          body: r.items.map(it => ({
+            order_id:     orderId,
+            sku:          it.sku  || null,
+            product_name: it.name || null,
+            qty:          it.qty,
+          }))
+        })
+      }
+      ok++
+    } catch(e) {
+      console.error(`import row ${i}:`, e)
+      fail++
+    }
+
+    if (i % 5 === 0) await new Promise(r => setTimeout(r, 8))
+  }
+
+  document.getElementById('csv-prog-bar').style.width = '100%'
+  document.getElementById('csv-prog-pct').textContent = '100%'
+
+  const res = document.getElementById('csv-result')
+  res.classList.remove('hidden')
+  if (fail === 0) {
+    res.className   = 'text-xs rounded-lg px-4 py-3 bg-green-50 text-green-700 border border-green-200'
+    res.textContent = `✅ 成功匯入 ${ok} 筆 Order`
+  } else {
+    res.className   = 'text-xs rounded-lg px-4 py-3 bg-amber-50 text-amber-700 border border-amber-200'
+    res.textContent = `⚠️ 完成：${ok} 筆成功，${fail} 筆失敗（見 console）`
+  }
+
+  btn.disabled = false
+  await loadData()
+}
+</script>
+</body>
+</html>
