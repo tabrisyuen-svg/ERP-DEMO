@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>任務提示</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;font-family:-apple-system,"Microsoft JhengHei","Noto Sans TC",sans-serif;background:#f4f5f7;color:#222}
+button{cursor:pointer;border:0;border-radius:6px;padding:8px 14px;font-size:14px;background:#2563eb;color:#fff;min-height:40px}
+button.sec{background:#e5e7eb;color:#222}
+button.danger{background:#dc2626;color:#fff}
+button:disabled{opacity:.35;cursor:not-allowed}
+input,select,textarea{padding:9px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:14px;background:#fff;width:100%;font-family:inherit}
+textarea{resize:vertical;min-height:68px}
+
+header{background:#1f2937;color:#fff;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header h1{margin:0;font-size:18px}
+.status{font-size:13px;color:#9ca3af}
+.wrap{max-width:900px;margin:0 auto;padding:12px;display:grid;gap:12px}
+.panel{background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.panel h2{margin:0 0 12px;font-size:15px;color:#374151}
+
+.tabs{display:flex;gap:6px}
+.tabs button{background:#e5e7eb;color:#222;flex:1;min-height:36px;font-size:13px}
+.tabs button.active{background:#2563eb;color:#fff}
+
+/* stats */
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+/* [FIX] narrow screen */
+@media(max-width:360px){.stats-row{grid-template-columns:1fr 1fr}}
+.stat-card{background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 14px;text-align:center}
+.stat-value{font-size:26px;font-weight:700;color:#222;line-height:1}
+.stat-label{font-size:11px;color:#6b7280;margin-top:3px}
+.stat-card.danger .stat-value{color:#dc2626}
+.stat-card.warning .stat-value{color:#d97706}
+.stat-card.success .stat-value{color:#16a34a}
+
+.filter-row{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.filter-tab{padding:5px 14px;border-radius:20px;border:1px solid #e5e7eb;font-size:12px;cursor:pointer;background:#fff;color:#6b7280;min-height:30px;transition:all .15s}
+.filter-tab.active{background:#2563eb;color:#fff;border-color:#2563eb}
+
+.task-card{background:#fff;border:1px solid #e5e7eb;border-left:3px solid #e5e7eb;border-radius:8px;padding:10px 12px;margin-bottom:6px;display:flex;align-items:flex-start;gap:10px;transition:box-shadow .15s}
+.task-card:hover{box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.task-card.done{opacity:.45}
+.task-card.priority-high:not(.done){border-left-color:#dc2626}
+.task-card.priority-medium:not(.done){border-left-color:#d97706}
+.task-card.priority-low:not(.done){border-left-color:#9ca3af}
+.task-check{width:20px;height:20px;border-radius:50%;border:2px solid #d1d5db;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;margin-top:2px;font-size:10px;transition:all .15s}
+.task-check:hover{border-color:#2563eb;background:#eff6ff}
+.task-card.done .task-check{background:#16a34a;border-color:#16a34a;color:#fff}
+.task-body{flex:1;min-width:0}
+.task-title{font-size:14px;color:#111827;font-weight:500;line-height:1.4}
+.task-card.done .task-title{text-decoration:line-through;color:#9ca3af}
+.task-meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;align-items:center}
+.task-shopify{font-size:11px;color:#9ca3af;margin-top:3px}
+.task-notes{font-size:12px;color:#6b7280;margin-top:4px;line-height:1.5}
+.tag{font-size:11px;padding:2px 7px;border-radius:4px}
+.tag-type{background:#eff6ff;color:#1d4ed8}
+.tag-ref{background:#f3f4f6;color:#374151;font-family:monospace}
+.tag-p-high{background:#fee2e2;color:#dc2626}
+.tag-p-medium{background:#fef3c7;color:#b45309}
+.tag-p-low{background:#f3f4f6;color:#6b7280}
+.tag-due{font-size:11px;color:#6b7280}
+.tag-due.late{color:#dc2626;font-weight:600}
+.tag-assign{font-size:11px;color:#6b7280}
+.task-actions{display:flex;gap:2px;flex-shrink:0}
+.btn-icon{width:30px;height:30px;border-radius:6px;border:none;background:none;cursor:pointer;color:#9ca3af;font-size:14px;display:flex;align-items:center;justify-content:center;min-height:30px;padding:0;transition:all .15s}
+.btn-icon:hover{background:#f3f4f6;color:#374151}
+.btn-icon.del:hover{background:#fee2e2;color:#dc2626}
+
+.project-card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:8px;overflow:hidden}
+.project-header{padding:12px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;transition:background .15s}
+.project-header:hover{background:#f9fafb}
+.proj-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.dot-active{background:#16a34a;box-shadow:0 0 5px rgba(22,163,74,.4)}
+.dot-on_hold{background:#d97706}
+.dot-done{background:#9ca3af}
+.dot-cancelled{background:#dc2626}
+.proj-title{flex:1;font-size:14px;color:#111827;font-weight:500}
+.proj-meta{font-size:11px;color:#9ca3af}
+.proj-chevron{font-size:10px;color:#9ca3af;transition:transform .2s;flex-shrink:0}
+.project-card.expanded .proj-chevron{transform:rotate(180deg)}
+.project-body{display:none;padding:12px 14px 14px;border-top:1px solid #f3f4f6}
+.project-card.expanded .project-body{display:block}
+.proj-desc{font-size:13px;color:#6b7280;line-height:1.65;margin-bottom:14px}
+
+/* [NEW] status buttons row */
+.status-btns{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:14px}
+.status-btn{padding:3px 10px;min-height:26px;font-size:12px}
+.status-btn.cur{background:#2563eb;color:#fff}
+
+.prog-wrap{display:flex;align-items:center;gap:10px;margin:6px 0 10px}
+.prog-bar{flex:1;height:7px;background:#e5e7eb;border-radius:4px;overflow:hidden}
+.prog-fill{height:100%;background:#16a34a;border-radius:4px;transition:width .4s ease}
+.prog-fill.half{background:#d97706}
+.prog-fill.zero{background:#e5e7eb}
+.prog-text{font-size:12px;color:#6b7280;white-space:nowrap;min-width:64px;text-align:right;font-weight:600}
+.section-label{font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:.8px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+
+.milestone-list{margin-bottom:8px}
+.milestone-item{display:flex;align-items:flex-start;gap:8px;padding:7px 4px;border-bottom:1px solid #f9fafb}
+.milestone-item:last-child{border-bottom:none}
+.ms-check{width:18px;height:18px;border-radius:4px;border:2px solid #d1d5db;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;margin-top:2px;transition:all .15s}
+.ms-check:hover{border-color:#2563eb;background:#eff6ff}
+.ms-check.done{background:#16a34a;border-color:#16a34a;color:#fff}
+.ms-body{flex:1;min-width:0}
+.ms-title{font-size:13px;color:#111827;line-height:1.4}
+.ms-title.done{text-decoration:line-through;color:#9ca3af}
+.ms-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px;font-size:11px;color:#9ca3af}
+.ms-meta .late{color:#dc2626;font-weight:600}
+.ms-meta .done-stamp{color:#16a34a}
+.ms-add-row{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.ms-add-row input{font-size:13px;padding:7px 9px;min-height:34px}
+.ms-inp-title{flex:2;min-width:130px}
+.ms-inp-date{flex:1;min-width:130px}
+.ms-add-btn{padding:0 12px;min-height:34px;font-size:13px;white-space:nowrap;flex-shrink:0}
+
+.section-divider{border:none;border-top:1px solid #f3f4f6;margin:14px 0}
+.comment-item{display:flex;gap:8px;margin-bottom:8px}
+.comment-avatar{width:26px;height:26px;border-radius:50%;background:#eff6ff;color:#2563eb;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.comment-bubble{flex:1;background:#f9fafb;border-radius:8px;padding:8px 10px}
+.comment-head{display:flex;align-items:baseline;gap:6px;margin-bottom:3px}
+.comment-author{font-size:12px;color:#2563eb;font-weight:600}
+.comment-time{font-size:10px;color:#9ca3af}
+.comment-text{font-size:13px;color:#374151;line-height:1.5}
+.comment-input-row{display:flex;gap:6px;margin-top:10px}
+.comment-input{flex:1}
+.btn-send{padding:0 14px;min-height:38px;font-size:13px;white-space:nowrap;flex-shrink:0}
+
+.empty-state{text-align:center;padding:40px 20px;color:#9ca3af}
+.empty-icon{font-size:36px;margin-bottom:10px}
+.empty-text{font-size:13px}
+.loading{text-align:center;padding:16px;color:#9ca3af;font-size:13px}
+.dim{color:#9ca3af;font-size:12px}
+.sw-badge{display:inline-flex;align-items:center;justify-content:center;background:#dc2626;color:#fff;font-size:9px;font-weight:700;min-width:16px;height:16px;border-radius:8px;padding:0 3px;margin-left:3px;vertical-align:middle}
+
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:9999}
+.modal-backdrop.open{display:flex}
+.modal{background:#fff;border-radius:12px;width:480px;max-width:95vw;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.18)}
+.modal-header{padding:14px 18px;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.modal-title{font-size:15px;font-weight:700;color:#111827}
+.modal-close{background:none;border:none;color:#9ca3af;font-size:20px;cursor:pointer;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:6px;min-height:30px;padding:0}
+.modal-close:hover{background:#f3f4f6;color:#374151}
+.modal-body{padding:16px 18px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.modal-footer{padding:12px 18px;border-top:1px solid #f3f4f6;display:flex;justify-content:flex-end;gap:8px;flex-shrink:0}
+.field label{display:block;font-size:12px;color:#6b7280;margin-bottom:4px;font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:600px){.grid2{grid-template-columns:1fr}}
+
+#logTable{width:100%;border-collapse:collapse;font-size:13px}
+#logTable th,#logTable td{padding:7px 8px;border-bottom:1px solid #f3f4f6;text-align:left;vertical-align:top}
+#logTable th{color:#6b7280;font-size:11px;font-weight:600;background:#f9fafb}
+#logTable .mono{font-family:monospace;font-weight:700}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔔 任務提示</h1>
+  <div style="display:flex;gap:10px;align-items:center">
+    <span class="status" id="updated">載入中…</span>
+    <button class="sec" id="btnRefresh" style="min-height:32px;padding:4px 12px;font-size:13px">↻ 重整</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="tabs" id="mainTabs">
+    <button class="active" data-tab="tasks">任務 <span class="sw-badge" id="sw-badge-tasks" style="display:none"></span></button>
+    <button data-tab="projects">項目 <span class="sw-badge" id="sw-badge-projects" style="display:none"></span></button>
+  </div>
+
+  <!-- Tasks -->
+  <div id="tab-tasks">
+    <section class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <h2 style="margin:0">任務清單</h2>
+        <button onclick="openTaskModal()" style="min-height:32px;padding:4px 14px;font-size:13px">＋ 新增任務</button>
+      </div>
+      <div class="stats-row">
+        <div class="stat-card danger"><div class="stat-value" id="stat-overdue">—</div><div class="stat-label">⚠️ 逾期</div></div>
+        <div class="stat-card warning"><div class="stat-value" id="stat-pending">—</div><div class="stat-label">🕐 待辦</div></div>
+        <div class="stat-card success"><div class="stat-value" id="stat-done">—</div><div class="stat-label">✅ 完成</div></div>
+      </div>
+      <div class="filter-row">
+        <button class="filter-tab active" data-filter="pending" onclick="setFilter('pending')">待辦</button>
+        <button class="filter-tab" data-filter="all"  onclick="setFilter('all')">全部</button>
+        <button class="filter-tab" data-filter="done" onclick="setFilter('done')">已完成</button>
+      </div>
+      <div id="task-list"><div class="loading">載入中…</div></div>
+    </section>
+  </div>
+
+  <!-- Projects -->
+  <div id="tab-projects" hidden>
+    <section class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <h2 style="margin:0">項目追蹤</h2>
+        <button onclick="openProjModal()" style="min-height:32px;padding:4px 14px;font-size:13px">＋ 新增項目</button>
+      </div>
+      <div class="filter-row">
+        <button class="filter-tab active" data-pf="active" onclick="setPFilter('active')">進行中</button>
+        <button class="filter-tab" data-pf="all"  onclick="setPFilter('all')">全部</button>
+        <button class="filter-tab" data-pf="done" onclick="setPFilter('done')">已完成</button>
+      </div>
+      <div id="project-list"><div class="loading">載入中…</div></div>
+    </section>
+  </div>
+
+  <!-- Log -->
+  <section class="panel">
+    <h2>操作記錄 <span class="dim">（本次 session）</span></h2>
+    <div id="tLog"><div style="color:#9ca3af;text-align:center;padding:20px 0;font-size:14px">尚無記錄</div></div>
+  </section>
+
+</div>
+
+<!-- Task Modal -->
+<div class="modal-backdrop" id="modal-task" onclick="closeModal('task')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title" id="task-modal-title">✏️ 新增任務</div>
+      <button class="modal-close" onclick="closeModal('task')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>任務標題 *</label><input id="t-title" placeholder="輸入任務標題…"></div>
+      <div class="grid2">
+        <div class="field"><label>類型</label>
+          <select id="t-type">
+            <option value="general">一般</option>
+            <option value="incoming">📥 入庫</option>
+            <option value="shipping">📮 寄出</option>
+            <option value="follow_up">🔁 跟進</option>
+            <option value="shopify">🛒 Shopify</option>
+          </select>
+        </div>
+        <div class="field"><label>優先級</label>
+          <select id="t-priority">
+            <option value="high">🔴 高</option>
+            <option value="medium" selected>🟡 中</option>
+            <option value="low">⚪ 低</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>截止日期</label><input id="t-due" type="date"></div>
+        <div class="field"><label>負責人</label><input id="t-handled" placeholder="@用戶名"></div>
+      </div>
+      <div class="field"><label>關聯單號（選填）</label><input id="t-ref" placeholder="e.g. IN-2024-001"></div>
+      <!-- [FIX] 移除重複 display:grid，只用 display:none -->
+      <div id="shopify-fields" style="display:none;flex-direction:column;gap:10px">
+        <div class="grid2">
+          <div class="field"><label>Shop</label><input id="t-store" placeholder="例：wingstop-hk"></div>
+          <div class="field"><label>Order ID</label><input id="t-order" placeholder="例：#1234"></div>
+        </div>
+        <div class="field"><label>客戶名稱</label><input id="t-customer"></div>
+        <div class="field"><label>貨品摘要</label><input id="t-items"></div>
+      </div>
+      <div class="field"><label>備註</label><textarea id="t-notes" placeholder="備註…"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="sec" onclick="closeModal('task')">取消</button>
+      <button id="t-submit" onclick="submitTask()">新增</button>
+    </div>
+  </div>
+</div>
+
+<!-- Project Modal -->
+<div class="modal-backdrop" id="modal-project" onclick="closeModal('project')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">📁 新增項目</div>
+      <button class="modal-close" onclick="closeModal('project')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>項目名稱 *</label><input id="p-title" placeholder="輸入項目名稱…"></div>
+      <div class="field"><label>描述</label><textarea id="p-desc" placeholder="項目描述…"></textarea></div>
+      <div class="grid2">
+        <div class="field"><label>優先級</label>
+          <select id="p-priority">
+            <option value="high">🔴 高</option>
+            <option value="medium" selected>🟡 中</option>
+            <option value="low">⚪ 低</option>
+          </select>
+        </div>
+        <div class="field"><label>負責人</label><input id="p-assign" placeholder="@用戶名"></div>
+      </div>
+      <div class="field"><label>截止日期</label><input id="p-due" type="date"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="sec" onclick="closeModal('project')">取消</button>
+      <button id="p-submit" onclick="submitProject()">新增</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ══ Config ══ */
+const SB_URL = 'https://xeynvdjpgkuizjsxnmuw.supabase.co';
+const SB_KEY = 'sb_publishable_DEupLUfp0EOPI-sGRmeQGQ_Mj8zlXss';
+const SB_H   = { apikey:SB_KEY, Authorization:`Bearer ${SB_KEY}`, 'Content-Type':'application/json' };
+
+const _sess   = sessionStorage.getItem('wms_user');
+const curUser = _sess ? JSON.parse(_sess) : { username:'匿名' };
+
+let tasks         = [];
+let projects      = [];
+let cmtCache      = {};
+let msCache       = {};
+let curFilter     = 'pending';
+let curPFilter    = 'active';
+let T_log         = [];
+let editingTaskId = null; // [NEW] 追蹤編輯狀態
+
+const esc    = s => s ? String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') : '';
+const nowISO = () => new Date().toISOString();
+const $      = s  => document.querySelector(s);
+
+function fmtDate(d) { return `${d.getMonth()+1}月${d.getDate()}日`; }
+function fmtTS(ts) {
+  if (!ts) return '';
+  const d    = new Date(ts);
+  const diff = Date.now() - d;
+  const mins = Math.floor(diff / 60000);
+  const time = `${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
+  if (mins < 1)  return '剛剛';
+  if (mins < 60) return `${mins} 分鐘前`;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const dDay  = new Date(d); dDay.setHours(0,0,0,0);
+  const dayDiff = Math.round((today - dDay) / 86400000);
+  if (dayDiff === 0) return `今天 ${time}`;
+  if (dayDiff === 1) return `昨天 ${time}`;
+  return `${d.getMonth()+1}月${d.getDate()}日 ${time}`;
+}
+
+/* ══ [NEW] Custom Confirm（取代 confirm()，兼容 iframe sandbox）══ */
+function confirmDlg(msg, onOk) {
+  const d = document.createElement('div');
+  d.className = 'modal-backdrop open';
+  d.style.zIndex = '10000';
+  d.innerHTML = `
+    <div class="modal" style="max-width:300px" onclick="event.stopPropagation()">
+      <div class="modal-body"><p style="margin:0;font-size:14px;color:#111827;line-height:1.6">${esc(msg)}</p></div>
+      <div class="modal-footer">
+        <button class="sec" id="_cc_no">取消</button>
+        <button class="danger" id="_cc_yes">確定刪除</button>
+      </div>
+    </div>`;
+  document.body.appendChild(d);
+  d.querySelector('#_cc_no').onclick  = () => d.remove();
+  d.querySelector('#_cc_yes').onclick = () => { d.remove(); onOk(); };
+  d.onclick = () => d.remove();
+}
+
+/* ══ Tabs ══ */
+$('#mainTabs').querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('#mainTabs').querySelectorAll('button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  document.getElementById('tab-tasks').hidden    = b.dataset.tab !== 'tasks';
+  document.getElementById('tab-projects').hidden = b.dataset.tab !== 'projects';
+});
+
+/* ══ Load ══ */
+async function loadAll() { await Promise.all([loadTasks(), loadProjects()]); }
+
+async function loadTasks() {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/daily_tasks?order=created_at.desc`, { headers:SB_H });
+    tasks = await r.json();
+    if (!Array.isArray(tasks)) tasks = [];
+  } catch { tasks = []; }
+  renderTasks(); updateStats();
+  updateBadge('tasks', tasks.filter(t => t.status !== 'done').length);
+  reportBadge();
+  $('#updated').textContent = `更新：${new Date().toLocaleTimeString('zh-TW')} · ${tasks.length} 筆`;
+}
+
+async function loadProjects() {
+  // [FIX] 記住已展開的項目，render 後恢復
+  const wasExpanded = [...document.querySelectorAll('.project-card.expanded')]
+    .map(c => c.id.replace('proj-', ''));
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/projects?order=created_at.desc`, { headers:SB_H });
+    projects = await r.json();
+    if (!Array.isArray(projects)) projects = [];
+  } catch { projects = []; }
+  renderProjects();
+  updateBadge('projects', projects.filter(p => p.status==='active'||p.status==='on_hold').length);
+  // 恢復展開（使用 cache，不重複 fetch）
+  for (const pid of wasExpanded) {
+    const card = document.getElementById(`proj-${pid}`);
+    if (!card) continue;
+    card.classList.add('expanded');
+    const [msData, cmtData] = await Promise.all([loadMilestones(pid), loadComments(pid)]);
+    renderMilestones(pid, msData);
+    renderComments(pid, cmtData);
+  }
+}
+
+async function loadComments(pid) {
+  if (cmtCache[pid]) return cmtCache[pid];
+  const r = await fetch(`${SB_URL}/rest/v1/project_comments?project_id=eq.${pid}&order=created_at.asc`, { headers:SB_H });
+  const d = await r.json();
+  return (cmtCache[pid] = Array.isArray(d) ? d : []);
+}
+
+async function loadMilestones(pid) {
+  if (msCache[pid]) return msCache[pid];
+  const r = await fetch(`${SB_URL}/rest/v1/project_milestones?project_id=eq.${pid}&order=sort_order.asc,created_at.asc`, { headers:SB_H });
+  const d = await r.json();
+  return (msCache[pid] = Array.isArray(d) ? d : []);
+}
+
+/* ══ Badge ══ */
+function updateBadge(key, cnt) {
+  const b = document.getElementById(`sw-badge-${key}`);
+  if (!b) return;
+  b.textContent   = cnt > 9 ? '9+' : cnt;
+  b.style.display = cnt > 0 ? 'inline-flex' : 'none';
+}
+function reportBadge() {
+  window.parent?.postMessage({ type:'badge', key:'taskalert', count: tasks.filter(t => t.status !== 'done').length }, '*');
+}
+
+/* ══ Tasks ══ */
+function setFilter(f) {
+  curFilter = f;
+  document.querySelectorAll('.filter-tab[data-filter]').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
+  renderTasks();
+}
+
+function renderTasks() {
+  const now  = new Date(); now.setHours(0,0,0,0);
+  let list   = [...tasks];
+  if (curFilter === 'pending') list = list.filter(t => t.status !== 'done');
+  if (curFilter === 'done')    list = list.filter(t => t.status === 'done');
+  const pOrd = { high:0, medium:1, low:2 };
+  list.sort((a,b) => {
+    const ao = a.date && new Date(a.date) < now && a.status !== 'done';
+    const bo = b.date && new Date(b.date) < now && b.status !== 'done';
+    if (ao !== bo) return ao ? -1 : 1;
+    return (pOrd[a.priority]??1) - (pOrd[b.priority]??1);
+  });
+  const el = document.getElementById('task-list');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">✅</div><div class="empty-text">沒有${curFilter==='done'?'已完成':'待辦'}任務</div></div>`;
+    return;
+  }
+  el.innerHTML = list.map(t => taskHTML(t, now)).join('');
+}
+
+function taskHTML(t, now) {
+  const done    = t.status === 'done';
+  const overdue = t.date && new Date(t.date) < now && !done;
+  const typeMap = { general:'一般', incoming:'📥 入庫', shipping:'📮 寄出', follow_up:'🔁 跟進', shopify:'🛒 Shopify' };
+  const pCls    = { high:'tag-p-high', medium:'tag-p-medium', low:'tag-p-low' };
+  const pLbl    = { high:'🔴 高', medium:'🟡 中', low:'⚪ 低' };
+  const title   = t.title || t.customer_name || t.order_id || '（無標題）';
+  const shopParts = [t.store && `🏪 ${esc(t.store)}`, t.order_id && `#${esc(t.order_id)}`, t.customer_name && esc(t.customer_name), t.items_summary && esc(t.items_summary)].filter(Boolean);
+  const doneBy  = done && (t.done_by || t.done_at) ? `<div class="task-notes" style="color:#16a34a">✓ ${esc(t.done_by||'')}${t.done_at?' · '+fmtTS(t.done_at):''}</div>` : '';
+
+  return `
+  <div class="task-card${done?' done':''} priority-${t.priority||'medium'}">
+    <div class="task-check" onclick="toggleDone('${t.id}',${done})">${done?'✓':''}</div>
+    <div class="task-body">
+      <div class="task-title">${esc(title)}</div>
+      <div class="task-meta">
+        <span class="tag tag-type">${typeMap[t.type]||esc(t.type)||'一般'}</span>
+        ${t.priority ? `<span class="tag ${pCls[t.priority]}">${pLbl[t.priority]}</span>` : ''}
+        ${t.ref_id   ? `<span class="tag tag-ref">${esc(t.ref_id)}</span>` : ''}
+        ${t.date     ? `<span class="tag-due${overdue?' late':''}">📅 ${fmtDate(new Date(t.date))}${overdue?' ⚠逾期':''}</span>` : ''}
+        ${t.handled_by ? `<span class="tag-assign">👤 ${esc(t.handled_by)}</span>` : ''}
+      </div>
+      ${shopParts.length ? `<div class="task-shopify">${shopParts.join(' · ')}</div>` : ''}
+      ${t.notes ? `<div class="task-notes">${esc(t.notes)}</div>` : ''}
+      ${doneBy}
+    </div>
+    <div class="task-actions">
+      <button class="btn-icon" onclick="editTask('${t.id}')" title="編輯">✏️</button>
+      <button class="btn-icon del" onclick="deleteTask('${t.id}')" title="刪除">🗑</button>
+    </div>
+  </div>`;
+}
+
+function updateStats() {
+  const now  = new Date(); now.setHours(0,0,0,0);
+  const pend = tasks.filter(t => t.status !== 'done');
+  document.getElementById('stat-overdue').textContent = pend.filter(t => t.date && new Date(t.date) < now).length;
+  document.getElementById('stat-pending').textContent = pend.length;
+  document.getElementById('stat-done').textContent    = tasks.filter(t => t.status === 'done').length;
+}
+
+/* ══ Task CRUD ══ */
+async function toggleDone(id, wasDone) {
+  // [FIX] 加入 updated_at
+  const patch = wasDone
+    ? { status:'pending', done_at:null, done_by:null, updated_at:nowISO() }
+    : { status:'done', done_at:nowISO(), done_by:curUser.username, updated_at:nowISO() };
+  await fetch(`${SB_URL}/rest/v1/daily_tasks?id=eq.${id}`, {
+    method:'PATCH', headers:{...SB_H, Prefer:'return=minimal'}, body:JSON.stringify(patch)
+  });
+  pushLog({ type:wasDone?'恢復待辦':'標記完成', detail:id });
+  loadTasks();
+}
+
+async function deleteTask(id) {
+  // [FIX] 用 confirmDlg 取代 confirm()
+  confirmDlg('確定刪除此任務？', async () => {
+    await fetch(`${SB_URL}/rest/v1/daily_tasks?id=eq.${id}`, { method:'DELETE', headers:SB_H });
+    pushLog({ type:'刪除任務', detail:id });
+    loadTasks();
+  });
+}
+
+// [NEW] 編輯任務
+function editTask(id) {
+  const t = tasks.find(x => x.id === id);
+  if (t) openTaskModal(t);
+}
+
+async function submitTask() {
+  const title  = document.getElementById('t-title').value.trim();
+  if (!title) { document.getElementById('t-title').focus(); return; }
+  const btn    = document.getElementById('t-submit');
+  const isEdit = !!editingTaskId;
+  btn.disabled = true; btn.textContent = isEdit ? '更新中…' : '新增中…';
+
+  const type = document.getElementById('t-type').value;
+  const body = {
+    title, type,
+    priority:   document.getElementById('t-priority').value,
+    date:       document.getElementById('t-due').value      || null,
+    handled_by: document.getElementById('t-handled').value.trim() || null,
+    ref_id:     document.getElementById('t-ref').value.trim()     || null,
+    notes:      document.getElementById('t-notes').value.trim()   || null,
+    updated_at: nowISO()
+  };
+  if (type === 'shopify') {
+    body.store         = document.getElementById('t-store').value.trim()    || null;
+    body.order_id      = document.getElementById('t-order').value.trim()    || null;
+    body.customer_name = document.getElementById('t-customer').value.trim() || null;
+    body.items_summary = document.getElementById('t-items').value.trim()    || null;
+  }
+
+  try {
+    if (isEdit) {
+      const r = await fetch(`${SB_URL}/rest/v1/daily_tasks?id=eq.${editingTaskId}`, {
+        method:'PATCH', headers:{...SB_H, Prefer:'return=minimal'}, body:JSON.stringify(body)
+      });
+      if (!r.ok) throw new Error('更新失敗 '+r.status);
+      pushLog({ type:'更新任務', detail:title });
+    } else {
+      const r = await fetch(`${SB_URL}/rest/v1/daily_tasks`, {
+        method:'POST', headers:{...SB_H, Prefer:'return=minimal'},
+        body:JSON.stringify({ ...body, status:'pending', created_by:curUser.username, created_at:nowISO() })
+      });
+      if (!r.ok) throw new Error('寫入失敗 '+r.status);
+      pushLog({ type:'新增任務', detail:title });
+    }
+    closeModal('task'); loadTasks();
+  } catch(e) { alert('❌ '+e.message); }
+  finally { btn.disabled=false; btn.textContent = isEdit ? '更新' : '新增'; }
+}
+
+/* ══ Projects ══ */
+function setPFilter(f) {
+  curPFilter = f;
+  document.querySelectorAll('.filter-tab[data-pf]').forEach(b => b.classList.toggle('active', b.dataset.pf === f));
+  renderProjects();
+}
+
+function renderProjects() {
+  let list = [...projects];
+  if (curPFilter === 'active') list = list.filter(p => p.status==='active'||p.status==='on_hold');
+  if (curPFilter === 'done')   list = list.filter(p => p.status==='done'||p.status==='cancelled');
+  const el = document.getElementById('project-list');
+  el.innerHTML = list.length
+    ? list.map(projectHTML).join('')
+    : `<div class="empty-state"><div class="empty-icon">📁</div><div class="empty-text">沒有項目</div></div>`;
+}
+
+function projectHTML(p) {
+  const sLabel = { active:'進行中', on_hold:'暫停', done:'已完成', cancelled:'取消' };
+  const sDot   = { active:'dot-active', on_hold:'dot-on_hold', done:'dot-done', cancelled:'dot-cancelled' };
+  const sIcon  = { active:'▶ 進行中', on_hold:'⏸ 暫停', done:'✅ 完成', cancelled:'✖ 取消' };
+  const meta   = [p.assigned_to && `👤 ${p.assigned_to}`, p.due_date && `📅 ${fmtDate(new Date(p.due_date))}`, sLabel[p.status]].filter(Boolean).join(' · ');
+
+  return `
+  <div class="project-card" id="proj-${p.id}">
+    <div class="project-header" onclick="toggleProject('${p.id}')">
+      <div class="proj-dot ${sDot[p.status]||'dot-active'}"></div>
+      <div class="proj-title">${esc(p.title)}</div>
+      <div class="proj-meta">${meta}</div>
+      <button class="btn-icon del" onclick="event.stopPropagation();deleteProject('${p.id}')" title="刪除項目">🗑</button>
+      <div class="proj-chevron">▾</div>
+    </div>
+    <div class="project-body" id="pbody-${p.id}">
+      ${p.description ? `<div class="proj-desc">${esc(p.description)}</div>` : ''}
+      <div class="status-btns">
+        ${['active','on_hold','done','cancelled'].map(s =>
+          `<button class="sec status-btn${p.status===s?' cur':''}" onclick="setProjectStatus('${p.id}','${s}')">${sIcon[s]}</button>`
+        ).join('')}
+      </div>
+      <div id="ms-wrap-${p.id}"><div class="loading">載入里程碑…</div></div>
+      <hr class="section-divider">
+      <div class="section-label">💬 評論</div>
+      <div id="cmts-${p.id}"><div class="dim" style="padding:4px 0">載入中…</div></div>
+      <div class="comment-input-row">
+        <input class="comment-input" id="ci-${p.id}" placeholder="新增評論…" onkeydown="if(event.key==='Enter')sendComment('${p.id}')">
+        <button class="btn-send" onclick="sendComment('${p.id}')">送出</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+// [NEW] 更新項目狀態
+async function setProjectStatus(id, status) {
+  await fetch(`${SB_URL}/rest/v1/projects?id=eq.${id}`, {
+    method:'PATCH', headers:{...SB_H, Prefer:'return=minimal'},
+    body:JSON.stringify({ status, updated_at:nowISO() })
+  });
+  pushLog({ type:'更新項目狀態', detail:status });
+  loadProjects();
+}
+
+// [NEW] 刪除項目
+async function deleteProject(id) {
+  confirmDlg('確定刪除此項目？（里程碑及評論將一併刪除）', async () => {
+    await fetch(`${SB_URL}/rest/v1/projects?id=eq.${id}`, { method:'DELETE', headers:SB_H });
+    pushLog({ type:'刪除項目', detail:id });
+    loadProjects();
+  });
+}
+
+async function toggleProject(id) {
+  const card    = document.getElementById(`proj-${id}`);
+  const wasOpen = card.classList.contains('expanded');
+  document.querySelectorAll('.project-card.expanded').forEach(c => c.classList.remove('expanded'));
+  if (!wasOpen) {
+    card.classList.add('expanded');
+    const [msData, cmtData] = await Promise.all([loadMilestones(id), loadComments(id)]);
+    renderMilestones(id, msData);
+    renderComments(id, cmtData);
+  }
+}
+
+/* ══ Milestones ══ */
+function renderMilestones(pid, data) {
+  const el = document.getElementById(`ms-wrap-${pid}`);
+  if (!el) return;
+  const doneMs = data.filter(m => !!m.completed_at).length;
+  const pct    = data.length ? Math.round(doneMs / data.length * 100) : 0;
+  const now    = new Date(); now.setHours(0,0,0,0);
+  const fillCls = pct === 0 ? 'zero' : pct < 50 ? 'half' : '';
+
+  el.innerHTML = `
+    <div class="section-label">🏁 里程碑</div>
+    ${data.length ? `
+    <div class="prog-wrap">
+      <div class="prog-bar"><div class="prog-fill ${fillCls}" style="width:${pct}%"></div></div>
+      <div class="prog-text">${doneMs} / ${data.length} 完成</div>
+    </div>` : ''}
+    <div class="milestone-list">
+      ${data.map(m => {
+        const done    = !!m.completed_at;
+        const overdue = m.due_date && new Date(m.due_date) < now && !done;
+        return `
+        <div class="milestone-item">
+          <div class="ms-check${done?' done':''}" onclick="toggleMilestone('${m.id}',${done},'${pid}')">${done?'✓':''}</div>
+          <div class="ms-body">
+            <div class="ms-title${done?' done':''}">${esc(m.title)}</div>
+            ${m.due_date||done ? `<div class="ms-meta">
+              ${m.due_date ? `<span class="${overdue?'late':''}">📅 ${fmtDate(new Date(m.due_date))}${overdue?' ⚠':''}</span>` : ''}
+              ${done       ? `<span class="done-stamp">✓ ${esc(m.completed_by||'')} ${fmtTS(m.completed_at)}</span>` : ''}
+            </div>` : ''}
+          </div>
+          <button class="btn-icon del" onclick="deleteMilestone('${m.id}','${pid}')">🗑</button>
+        </div>`;
+      }).join('') || '<div class="dim" style="padding:4px 0 8px">尚無里程碑</div>'}
+    </div>
+    <div class="ms-add-row">
+      <input class="ms-inp-title" id="ms-inp-${pid}" placeholder="新增里程碑名稱…" onkeydown="if(event.key==='Enter')addMilestone('${pid}')">
+      <input type="date" class="ms-inp-date" id="ms-date-${pid}">
+      <button class="ms-add-btn" onclick="addMilestone('${pid}')">＋ 新增</button>
+    </div>`;
+}
+
+async function toggleMilestone(id, wasDone, pid) {
+  const patch = wasDone ? { completed_at:null, completed_by:null } : { completed_at:nowISO(), completed_by:curUser.username };
+  await fetch(`${SB_URL}/rest/v1/project_milestones?id=eq.${id}`, {
+    method:'PATCH', headers:{...SB_H, Prefer:'return=minimal'}, body:JSON.stringify(patch)
+  });
+  delete msCache[pid];
+  renderMilestones(pid, await loadMilestones(pid));
+  pushLog({ type:wasDone?'里程碑恢復':'里程碑完成', detail:id });
+}
+
+async function addMilestone(pid) {
+  const inp   = document.getElementById(`ms-inp-${pid}`);
+  const dInp  = document.getElementById(`ms-date-${pid}`);
+  const title = inp.value.trim();
+  if (!title) { inp.focus(); return; }
+  await fetch(`${SB_URL}/rest/v1/project_milestones`, {
+    method:'POST', headers:{...SB_H, Prefer:'return=minimal'},
+    body:JSON.stringify({ project_id:pid, title, due_date:dInp.value||null, sort_order:(msCache[pid]?.length||0)+1, created_by:curUser.username, created_at:nowISO() })
+  });
+  inp.value = ''; dInp.value = '';
+  delete msCache[pid];
+  renderMilestones(pid, await loadMilestones(pid));
+  pushLog({ type:'新增里程碑', detail:title });
+}
+
+async function deleteMilestone(id, pid) {
+  // [FIX] 用 confirmDlg 取代 confirm()
+  confirmDlg('確定刪除此里程碑？', async () => {
+    await fetch(`${SB_URL}/rest/v1/project_milestones?id=eq.${id}`, { method:'DELETE', headers:SB_H });
+    delete msCache[pid];
+    renderMilestones(pid, await loadMilestones(pid));
+    pushLog({ type:'刪除里程碑', detail:id });
+  });
+}
+
+/* ══ Comments ══ */
+function renderComments(pid, data) {
+  const el = document.getElementById(`cmts-${pid}`);
+  if (!el) return;
+  el.innerHTML = data.length
+    ? data.map(c => `
+      <div class="comment-item">
+        <div class="comment-avatar">${(c.author||'?')[0].toUpperCase()}</div>
+        <div class="comment-bubble">
+          <div class="comment-head">
+            <span class="comment-author">${esc(c.author||'匿名')}</span>
+            <span class="comment-time">${fmtTS(c.created_at)}</span>
+          </div>
+          <div class="comment-text">${esc(c.content)}</div>
+        </div>
+      </div>`).join('')
+    : '<div class="dim" style="padding:4px 0">暫無評論</div>';
+}
+
+async function sendComment(pid) {
+  const input   = document.getElementById(`ci-${pid}`);
+  const content = input.value.trim();
+  if (!content) return;
+  input.value = '';
+  await fetch(`${SB_URL}/rest/v1/project_comments`, {
+    method:'POST', headers:{...SB_H, Prefer:'return=minimal'},
+    body:JSON.stringify({ project_id:pid, content, author:curUser.username, created_at:nowISO() })
+  });
+  delete cmtCache[pid];
+  renderComments(pid, await loadComments(pid));
+}
+
+/* ══ Modals ══ */
+// [NEW] openTaskModal 兼容新增 & 編輯
+function openTaskModal(task = null) {
+  editingTaskId = task?.id || null;
+  const isEdit  = !!editingTaskId;
+  document.getElementById('t-title').value    = task?.title          || '';
+  document.getElementById('t-due').value      = task?.date           || '';
+  document.getElementById('t-type').value     = task?.type           || 'general';
+  document.getElementById('t-priority').value = task?.priority       || 'medium';
+  document.getElementById('t-handled').value  = task?.handled_by     || '';
+  document.getElementById('t-ref').value      = task?.ref_id         || '';
+  document.getElementById('t-notes').value    = task?.notes          || '';
+  document.getElementById('t-store').value    = task?.store          || '';
+  document.getElementById('t-order').value    = task?.order_id       || '';
+  document.getElementById('t-customer').value = task?.customer_name  || '';
+  document.getElementById('t-items').value    = task?.items_summary  || '';
+  document.getElementById('shopify-fields').style.display = task?.type === 'shopify' ? 'flex' : 'none';
+  document.getElementById('task-modal-title').textContent = isEdit ? '✏️ 編輯任務' : '✏️ 新增任務';
+  document.getElementById('t-submit').textContent = isEdit ? '更新' : '新增';
+  document.getElementById('modal-task').classList.add('open');
+  setTimeout(() => document.getElementById('t-title').focus(), 50);
+}
+
+function openProjModal() {
+  ['p-title','p-desc','p-assign'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+  document.getElementById('p-due').value = '';
+  document.getElementById('p-priority').value = 'medium';
+  document.getElementById('modal-project').classList.add('open');
+  setTimeout(() => document.getElementById('p-title').focus(), 50);
+}
+
+function closeModal(type) { document.getElementById(`modal-${type}`).classList.remove('open'); }
+
+// [NEW] ESC 關閉 modal
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal('task'); closeModal('project'); }
+});
+
+// [FIX] shopify-fields 顯示用 flex，不再有衝突
+document.getElementById('t-type').addEventListener('change', function() {
+  document.getElementById('shopify-fields').style.display = this.value === 'shopify' ? 'flex' : 'none';
+});
+
+async function submitProject() {
+  const title = document.getElementById('p-title').value.trim();
+  if (!title) { document.getElementById('p-title').focus(); return; }
+  const btn = document.getElementById('p-submit');
+  btn.disabled = true; btn.textContent = '新增中…';
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/projects`, {
+      method:'POST', headers:{...SB_H, Prefer:'return=minimal'},
+      body:JSON.stringify({
+        title,
+        description: document.getElementById('p-desc').value.trim()  || null,
+        priority:    document.getElementById('p-priority').value,
+        assigned_to: document.getElementById('p-assign').value.trim() || null,
+        due_date:    document.getElementById('p-due').value           || null,
+        status:'active', created_by:curUser.username, created_at:nowISO(), updated_at:nowISO()
+      })
+    });
+    if (!r.ok) throw new Error('寫入失敗 '+r.status);
+    closeModal('project');
+    pushLog({ type:'新增項目', detail:title });
+    loadProjects();
+  } catch(e) { alert('❌ '+e.message); }
+  finally { btn.disabled=false; btn.textContent='新增'; }
+}
+
+/* ══ Log ══ */
+function pushLog(e) {
+  const time = new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'});
+  T_log.unshift({time,...e});
+  document.getElementById('tLog').innerHTML = `
+    <table id="logTable">
+      <thead><tr><th>時間</th><th>操作</th><th>詳情</th></tr></thead>
+      <tbody>${T_log.map(r=>`<tr><td>${r.time}</td><td>${esc(r.type)}</td><td class="mono">${esc(r.detail||'')}</td></tr>`).join('')}</tbody>
+    </table>`;
+}
+
+/* ══ Init ══ */
+$('#btnRefresh').onclick = loadAll;
+loadAll();
+setInterval(loadAll, 60000);
+</script>
+</body>
+</html>
