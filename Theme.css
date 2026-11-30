@@ -1,0 +1,115 @@
+/* ═══════════════════════════════════════════
+   theme.css  —  Hape System Design Tokens
+   ═══════════════════════════════════════════ */
+
+:root {
+
+  /* ─────────────────────────────
+     Backgrounds
+  ───────────────────────────── */
+  --bg         : #0d1117;       /* page root */
+  --card       : #161b27;       /* card surface */
+  --surface    : #1a2030;       /* elevated surface */
+  --grip-bg    : #131825;       /* drag handle bg */
+  --frame-bg   : #131929;       /* iframe container */
+  --border     : #2a3244;       /* generic border */
+
+  /* ─────────────────────────────
+     Brand / Accent
+  ───────────────────────────── */
+  --blue       : #3b7be8;
+  --blue-hover : #2f6de0;
+  --blue-dis   : #1e2535;       /* disabled state */
+  --sub        : #5b6478;       /* subdued text */
+
+  /* ─────────────────────────────
+     App Shell — Header & Nav
+  ───────────────────────────── */
+  --header-bg     : #1a2744;
+  --header-border : #1e3158;
+  --dd-bg         : #1e2d4a;    /* dropdown / sheet bg */
+  --dd-border     : #2a3f60;    /* dropdown / sheet border */
+
+  --active-blue   : #4a8fe8;    /* selected tab underline / text */
+  --nav-color     : #7890b0;    /* default nav label */
+  --nav-hover     : #c8d3e0;    /* hovered nav label */
+  --nav-active    : #4a8fe8;    /* active bottom-nav icon */
+
+  --section-color : #3a5070;    /* dropdown section header */
+  --item-color    : #a0b4cc;    /* dropdown item default */
+  --key-bg        : #131929;    /* keyboard shortcut pill bg */
+
+  /* ─────────────────────────────
+     Badge
+  ───────────────────────────── */
+  --badge-bg    : #e74c3c;
+  --badge-color : #ffffff;
+
+  /* ─────────────────────────────
+     Notification Panel
+  ───────────────────────────── */
+  --np-dot-red    : #e74c3c;
+  --np-dot-yellow : #f59e0b;
+  --np-title      : #e2e8f0;
+  --np-time       : #64748b;
+
+  /* ─────────────────────────────
+     Text
+  ───────────────────────────── */
+  --label-color : #c8cdd8;
+  --text-muted  : #94a3b8;
+
+  /* ─────────────────────────────
+     Form / Input  (Login page)
+  ───────────────────────────── */
+  --input-bg       : #f0f2f5;
+  --input-color    : #111111;
+  --input-ph-color : #aabbcc;
+
+  /* ─────────────────────────────
+     Error / Alert
+  ───────────────────────────── */
+  --err-bg     : rgba(200, 40, 40, 0.12);
+  --err-border : #7a2020;
+  --err-color  : #f08080;
+
+  /* ─────────────────────────────
+     Font Sizes
+  ───────────────────────────── */
+  --fs-xs    : 9px;
+  --fs-sm    : 11px;
+  --fs-base  : 12px;
+  --fs-md    : 13px;
+  --fs-label : 15px;
+  --fs-input : 14px;
+  --fs-ph    : 13px;
+  --fs-err   : 12px;
+
+  /* ─────────────────────────────
+     Font Families
+  ───────────────────────────── */
+  --ff-ui   : -apple-system, 'Segoe UI', system-ui, sans-serif;
+  --ff-mono : 'Courier New', Courier, monospace;
+
+  /* ─────────────────────────────
+     Spacing  (optional helpers)
+  ───────────────────────────── */
+  --radius-sm : 6px;
+  --radius-md : 10px;
+  --radius-lg : 14px;
+
+  /* ─────────────────────────────
+     Transitions
+  ───────────────────────────── */
+  --transition-fast : .12s ease;
+  --transition-base : .2s ease;
+  --transition-sheet: .3s cubic-bezier(.32,.72,0,1);
+
+  /* ─────────────────────────────
+     Z-index scale
+  ───────────────────────────── */
+  --z-header  : 100;
+  --z-overlay : 200;
+  --z-sheet   : 201;
+  --z-dropdown: 9999;
+}
