@@ -1,115 +1,124 @@
 /* ═══════════════════════════════════════════
-   theme.css  —  Hape System Design Tokens
-   ═══════════════════════════════════════════ */
+   Warehouse Light Utilities
+   適用：所有 /Warehouse/ 頁面
+   在 <body> 加 class="wh-body" 啟用
+═══════════════════════════════════════════ */
 
-:root {
+/* ── Reset ── */
+*,*::before,*::after{box-sizing:border-box;}
+html,body{margin:0;}
 
-  /* ─────────────────────────────
-     Backgrounds
-  ───────────────────────────── */
-  --bg         : #0d1117;       /* page root */
-  --card       : #161b27;       /* card surface */
-  --surface    : #1a2030;       /* elevated surface */
-  --grip-bg    : #131825;       /* drag handle bg */
-  --frame-bg   : #131929;       /* iframe container */
-  --border     : #2a3244;       /* generic border */
-
-  /* ─────────────────────────────
-     Brand / Accent
-  ───────────────────────────── */
-  --blue       : #3b7be8;
-  --blue-hover : #2f6de0;
-  --blue-dis   : #1e2535;       /* disabled state */
-  --sub        : #5b6478;       /* subdued text */
-
-  /* ─────────────────────────────
-     App Shell — Header & Nav
-  ───────────────────────────── */
-  --header-bg     : #1a2744;
-  --header-border : #1e3158;
-  --dd-bg         : #1e2d4a;    /* dropdown / sheet bg */
-  --dd-border     : #2a3f60;    /* dropdown / sheet border */
-
-  --active-blue   : #4a8fe8;    /* selected tab underline / text */
-  --nav-color     : #7890b0;    /* default nav label */
-  --nav-hover     : #c8d3e0;    /* hovered nav label */
-  --nav-active    : #4a8fe8;    /* active bottom-nav icon */
-
-  --section-color : #3a5070;    /* dropdown section header */
-  --item-color    : #a0b4cc;    /* dropdown item default */
-  --key-bg        : #131929;    /* keyboard shortcut pill bg */
-
-  /* ─────────────────────────────
-     Badge
-  ───────────────────────────── */
-  --badge-bg    : #e74c3c;
-  --badge-color : #ffffff;
-
-  /* ─────────────────────────────
-     Notification Panel
-  ───────────────────────────── */
-  --np-dot-red    : #e74c3c;
-  --np-dot-yellow : #f59e0b;
-  --np-title      : #e2e8f0;
-  --np-time       : #64748b;
-
-  /* ─────────────────────────────
-     Text
-  ───────────────────────────── */
-  --label-color : #c8cdd8;
-  --text-muted  : #94a3b8;
-
-  /* ─────────────────────────────
-     Form / Input  (Login page)
-  ───────────────────────────── */
-  --input-bg       : #f0f2f5;
-  --input-color    : #111111;
-  --input-ph-color : #aabbcc;
-
-  /* ─────────────────────────────
-     Error / Alert
-  ───────────────────────────── */
-  --err-bg     : rgba(200, 40, 40, 0.12);
-  --err-border : #7a2020;
-  --err-color  : #f08080;
-
-  /* ─────────────────────────────
-     Font Sizes
-  ───────────────────────────── */
-  --fs-xs    : 9px;
-  --fs-sm    : 11px;
-  --fs-base  : 12px;
-  --fs-md    : 13px;
-  --fs-label : 15px;
-  --fs-input : 14px;
-  --fs-ph    : 13px;
-  --fs-err   : 12px;
-
-  /* ─────────────────────────────
-     Font Families
-  ───────────────────────────── */
-  --ff-ui   : -apple-system, 'Segoe UI', system-ui, sans-serif;
-  --ff-mono : 'Courier New', Courier, monospace;
-
-  /* ─────────────────────────────
-     Spacing  (optional helpers)
-  ───────────────────────────── */
-  --radius-sm : 6px;
-  --radius-md : 10px;
-  --radius-lg : 14px;
-
-  /* ─────────────────────────────
-     Transitions
-  ───────────────────────────── */
-  --transition-fast : .12s ease;
-  --transition-base : .2s ease;
-  --transition-sheet: .3s cubic-bezier(.32,.72,0,1);
-
-  /* ─────────────────────────────
-     Z-index scale
-  ───────────────────────────── */
-  --z-header  : 100;
-  --z-overlay : 200;
-  --z-sheet   : 201;
-  --z-dropdown: 9999;
+/* ── Light Tokens（合併入上方 :root，此處保留以方便閱讀）── */
+:root{
+  --wh-bg     :#f1f5f9;
+  --wh-card   :#ffffff;
+  --wh-border :#e2e8f0;
+  --wh-text   :#1e293b;
+  --wh-muted  :#94a3b8;
+  --wh-sub    :#64748b;
 }
+
+/* ── Scrollbar（全域；::-webkit-scrollbar 無法 scope 至父 class）── */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:2px;}
+::-webkit-scrollbar-thumb:hover{background:#94a3b8;}
+
+/* ── DB Warning Banner ── */
+#dbWarn{
+  display:none;background:#fffbeb;border-bottom:2px solid #f59e0b;
+  padding:9px 16px;font-size:12.5px;color:#78350f;
+  align-items:center;gap:8px;flex-shrink:0;
+}
+#dbWarn.vis{display:flex;}
+#dbWarn code{background:#fde68a;border-radius:3px;padding:1px 5px;
+  font-family:monospace;font-weight:700;font-size:12px;}
+/* FIX Bug 2: scoped */
+.wh-body .btn-dismiss{margin-left:auto;background:none;border:0;color:#92400e;
+  padding:3px 8px;min-height:unset;font-size:14px;border-radius:4px;cursor:pointer;flex-shrink:0;}
+.wh-body .btn-dismiss:hover{background:#fde68a;}
+
+/* ── Body ── */
+.wh-body{
+  font-family:-apple-system,"Microsoft JhengHei","Noto Sans TC",sans-serif;
+  background:var(--wh-bg);color:var(--wh-text);
+  -webkit-tap-highlight-color:transparent;
+}
+
+/* ── Header shell ── */
+.wh-body header{
+  position:sticky;top:0;z-index:50;
+  display:flex;justify-content:space-between;align-items:center;
+  padding:0 14px;background:#0f172a;color:#fff;
+  gap:8px;height:50px;flex-shrink:0;
+  box-shadow:0 2px 8px rgba(0,0,0,.3);
+}
+.wh-body header h1{font-size:15px;margin:0;white-space:nowrap;font-weight:600;letter-spacing:.2px;}
+
+/* FIX Bug 2: scoped（原本全域） */
+.wh-body .hdr-r      {display:flex;align-items:center;gap:10px;}
+.wh-body .status-wrap{display:flex;align-items:center;gap:5px;}
+.wh-body .sdot       {width:7px;height:7px;border-radius:50%;background:#6b7280;flex-shrink:0;transition:background .4s;}
+.wh-body .sdot.ok    {background:#34d399;}
+.wh-body .sdot.err   {background:#f87171;}
+.wh-body .sdot.busy  {background:#fbbf24;animation:sdotpulse .9s ease-in-out infinite;}
+@keyframes sdotpulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+.wh-body .status{font-size:11px;color:#9ca3af;white-space:nowrap;}
+
+/* ── Buttons（base）── */
+.wh-body button{
+  cursor:pointer;border:0;border-radius:6px;
+  padding:8px 14px;font-size:13px;
+  background:#2563eb;color:#fff;min-height:36px;
+  transition:opacity .15s;
+}
+.wh-body button:active{opacity:.65;}
+
+/* FIX Bug 1: .wh-body .hdr-btn specificity (0,2,0) > .wh-body button (0,1,1)
+   → header 按鈕不再被藍色蓋掉 */
+.wh-body .hdr-btn{
+  background:rgba(255,255,255,.08);color:#d1d5db;
+  border:1px solid rgba(255,255,255,.12);border-radius:6px;
+  padding:5px 11px;font-size:12px;cursor:pointer;min-height:unset;
+  transition:background .15s;
+}
+.wh-body .hdr-btn:hover{background:rgba(255,255,255,.18);}
+
+/* FIX Bug 2: scoped（.btn-icon, .sec 原已是 .wh-body 前綴，確認正確）*/
+.wh-body .btn-icon{background:#f1f5f9;color:#374151;padding:4px 10px;
+  font-size:11px;min-height:unset;border-radius:5px;border:1px solid #e2e8f0;}
+.wh-body .btn-icon:hover{background:#e2e8f0;}
+.wh-body button.sec{background:#f1f5f9;color:#1e293b;}
+
+/* ── Panel ── */
+.wh-body .panel{background:#fff;border-radius:10px;padding:12px;
+  box-shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+  overflow:hidden;border:1px solid rgba(226,232,240,.8);}
+.wh-body .panel-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.wh-body .panel-hdr h2,
+.wh-body .panel>h2{font-size:11px;color:#94a3b8;margin:0 0 10px;
+  font-weight:600;text-transform:uppercase;letter-spacing:.6px;}
+.wh-body .panel-hdr h2{margin:0;}
+
+/* ── Inputs ── */
+.wh-body input,
+.wh-body textarea{
+  width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:8px;
+  font-size:14px;background:#f8fafc;color:#1e293b;
+  transition:border-color .15s,background .15s;
+}
+.wh-body input:focus,
+.wh-body textarea:focus{
+  outline:none;border-color:#3b82f6;background:#fff;
+  box-shadow:0 0 0 3px rgba(59,130,246,.12);
+}
+.wh-body textarea{min-height:90px;font-family:monospace;font-size:13px;resize:vertical;}
+
+/* ── Shared Utilities ── */
+.wh-body .dim  {color:#94a3b8;font-size:12px;}
+.wh-body .empty{color:#94a3b8;text-align:center;padding:20px 0;font-size:13px;}
+.wh-body .err  {background:#fee2e2;color:#991b1b;padding:10px 12px;
+  border-radius:8px;font-size:12px;border:1px solid #fecaca;}
+.wh-body .loc  {display:inline-block;background:#fef3c7;border:1px solid #fcd34d;
+  border-radius:4px;padding:1px 6px;font-weight:700;
+  font-family:monospace;font-size:12px;color:#92400e;}
