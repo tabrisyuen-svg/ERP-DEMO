@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>登入 — 倉庫管理</title>
+<link rel="stylesheet" href="./config/theme.css">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height      : 100vh;
+  display         : flex;
+  align-items     : center;
+  justify-content : center;
+  background      : var(--bg);
+  font-family     : var(--ff-mono);
+  padding         : 24px 16px;
+  overflow-x      : hidden;
+}
+
+/* ══ BOARD ══ */
+.board {
+  display     : flex;
+  align-items : center;
+}
+
+.sig-dot {
+  width         : 10px;
+  height        : 10px;
+  border-radius : 50%;
+  background    : var(--blue);
+  box-shadow    : 0 0 8px var(--blue);
+  flex-shrink   : 0;
+  animation     : pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 8px var(--blue); }
+  50%       { box-shadow: 0 0 18px var(--blue), 0 0 28px var(--blue); }
+}
+
+.wire {
+  width       : 22px;
+  height      : 2px;
+  background  : var(--blue);
+  flex-shrink : 0;
+}
+
+.burst {
+  display     : flex;
+  align-items : center;
+  gap         : 2px;
+  padding     : 0 3px;
+  flex-shrink : 0;
+}
+.burst span {
+  display       : block;
+  width         : 2px;
+  background    : var(--blue);
+  border-radius : 1px;
+  opacity       : 0.55;
+}
+
+/* ══ PEDAL BASE ══ */
+.pedal {
+  height         : 300px;
+  background     : var(--card);
+  border         : 2px solid var(--border);
+  border-radius  : 12px;
+  padding        : 14px 18px 12px;
+  flex-shrink    : 0;
+  display        : flex;
+  flex-direction : column;
+  box-shadow     : 0 10px 36px rgba(0,0,0,.55),
+                   0 1px 0 rgba(255,255,255,.04) inset;
+}
+
+.knob-row {
+  display         : flex;
+  justify-content : flex-end;
+  align-items     : center;
+  gap             : 8px;
+  margin-bottom   : 14px;
+}
+.knob {
+  width         : 26px;
+  height        : 26px;
+  border        : 2px solid var(--border);
+  border-radius : 50%;
+  background    : var(--surface);
+  position      : relative;
+  flex-shrink   : 0;
+  box-shadow    : 0 2px 5px rgba(0,0,0,.5);
+}
+.knob::after {
+  content       : '';
+  position      : absolute;
+  top: 4px; left: 50%;
+  transform     : translateX(-50%);
+  width         : 2px;
+  height        : 7px;
+  background    : var(--sub);
+  border-radius : 1px;
+}
+.led {
+  width         : 9px;
+  height        : 9px;
+  border-radius : 50%;
+  border        : 1.5px solid var(--border);
+  background    : var(--surface);
+  flex-shrink   : 0;
+  transition    : background .2s, box-shadow .2s;
+}
+.led.on {
+  background : var(--blue);
+  box-shadow : 0 0 7px var(--blue);
+}
+
+.grip {
+  margin-top       : auto;
+  height           : 26px;
+  border           : 1.5px solid var(--border);
+  border-radius    : 3px;
+  background-color : var(--grip-bg);
+  background-image : radial-gradient(circle, var(--border) 1px, transparent 1px);
+  background-size  : 5px 5px;
+  flex-shrink      : 0;
+}
+
+/* ══ PEDAL 1 : DECO ══ */
+/* display:contents = 透明容器，桌面版子元素直接參與 flex 排版 */
+.deco-side    { display: contents; }
+.pedal-brand  { width: 140px; }
+
+.brand-body {
+  flex            : 1;
+  display         : flex;
+  flex-direction  : column;
+  align-items     : center;
+  justify-content : center;
+  gap             : 14px;
+}
+.brand-wave {
+  display     : flex;
+  align-items : flex-end;
+  gap         : 3px;
+  height      : 32px;
+}
+.brand-wave span {
+  display       : block;
+  width         : 3px;
+  background    : var(--blue);
+  border-radius : 1px;
+  opacity       : 0.45;
+}
+
+/* ══ PEDAL 2 : AUTH ══ */
+.pedal-auth { width: 260px; }
+
+.auth-body {
+  flex           : 1;
+  display        : flex;
+  flex-direction : column;
+  gap            : 12px;
+  padding-bottom : 6px;
+}
+.field label {
+  display        : block;
+  font-size      : var(--fs-label);
+  font-weight    : 600;
+  color          : var(--label-color);
+  margin-bottom  : 6px;
+  font-family    : var(--ff-ui);
+  letter-spacing : .2px;
+}
+.field input {
+  width         : 100%;
+  background    : var(--input-bg);
+  border        : 1.5px solid transparent;
+  border-radius : 6px;
+  padding       : 10px 12px;
+  font-family   : var(--ff-ui);
+  font-size     : var(--fs-input);
+  color         : var(--input-color);
+  outline       : none;
+  transition    : border-color .15s, box-shadow .15s;
+}
+.field input:focus {
+  border-color : var(--blue);
+  box-shadow   : 0 0 0 3px rgba(59,123,232,.22);
+}
+.field input::placeholder {
+  color     : var(--input-ph-color);
+  font-size : var(--fs-ph);
+}
+
+.err-strip {
+  display       : none;
+  padding       : 7px 10px;
+  background    : var(--err-bg);
+  border        : 1px solid var(--err-border);
+  border-radius : 5px;
+  color         : var(--err-color);
+  font-size     : var(--fs-err);
+  text-align    : center;
+  font-family   : var(--ff-ui);
+}
+
+/* ══ PEDAL 3 : OUTPUT ══ */
+.pedal-out { width: 140px; }
+
+.out-body {
+  flex            : 1;
+  display         : flex;
+  flex-direction  : column;
+  align-items     : center;
+  justify-content : center;
+  gap             : 10px;
+}
+
+.btn-engage {
+  width           : 66px;
+  height          : 66px;
+  border-radius   : 50%;
+  background      : var(--blue);
+  border          : none;
+  cursor          : pointer;
+  display         : flex;
+  align-items     : center;
+  justify-content : center;
+  box-shadow      : 0 4px 18px rgba(59,123,232,.45);
+  transition      : background .15s, transform .1s, box-shadow .15s;
+}
+.btn-engage:hover:not(:disabled) {
+  background : var(--blue-hover);
+  box-shadow : 0 6px 22px rgba(59,123,232,.6);
+  transform  : scale(1.06);
+}
+.btn-engage:active:not(:disabled) {
+  transform  : scale(0.96);
+  box-shadow : 0 2px 8px rgba(59,123,232,.3);
+}
+.btn-engage:disabled {
+  background : var(--blue-dis);
+  box-shadow : none;
+  cursor     : not-allowed;
+}
+
+.spinner {
+  display       : none;
+  width         : 22px;
+  height        : 22px;
+  border        : 3px solid rgba(255,255,255,.2);
+  border-top    : 3px solid #fff;
+  border-radius : 50%;
+  animation     : spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ══ MOBILE  ≤ 640px ══ */
+@media (max-width: 640px) {
+  body {
+    align-items : flex-start;
+    padding     : 40px 16px 32px;
+  }
+
+  /* 垂直排列 */
+  .board {
+    flex-direction : column;
+    align-items    : center;
+    width          : 100%;
+  }
+
+  /* 裝飾 Pedal 整組隱藏 */
+  .deco-side { display: none; }
+
+  /* Wire 轉垂直 */
+  .wire {
+    width  : 2px;
+    height : 20px;
+  }
+
+  /* Burst 隱藏（避免橫向溢出） */
+  .burst { display: none; }
+
+  /* Pedal 自適應寬度 */
+  .pedal {
+    width      : min(88vw, 300px) !important;
+    height     : auto !important;
+    min-height : 220px;
+  }
+
+  .pedal-out { min-height: 150px; }
+}
+</style>
+</head>
+<body>
+
+<div class="board">
+
+  <div class="sig-dot"></div>
+
+  <!-- 裝飾區塊：桌面 display:contents 透明，手機 display:none 整組隱藏 -->
+  <div class="deco-side">
+    <div class="wire"></div>
+    <div class="pedal pedal-brand">
+      <div class="knob-row">
+        <div class="knob"></div>
+        <div class="knob"></div>
+      </div>
+      <div class="brand-body">
+        <svg width="54" height="54" viewBox="0 0 44 44" fill="none" opacity=".35">
+          <polygon points="22,3 38,12.5 38,31.5 22,41 6,31.5 6,12.5"
+            stroke="#3b7be8" stroke-width="2" fill="none"/>
+          <polygon points="22,9 33,15.5 33,28.5 22,35 11,28.5 11,15.5"
+            stroke="#3b7be8" stroke-width="1" fill="none"/>
+          <circle cx="22" cy="22" r="3" stroke="#3b7be8" stroke-width="1.5" fill="none"/>
+        </svg>
+        <div class="brand-wave">
+          <span style="height:6px"></span>
+          <span style="height:16px"></span>
+          <span style="height:24px"></span>
+          <span style="height:10px"></span>
+          <span style="height:30px"></span>
+          <span style="height:18px"></span>
+          <span style="height:12px"></span>
+          <span style="height:22px"></span>
+          <span style="height:8px"></span>
+          <span style="height:16px"></span>
+        </div>
+      </div>
+      <div class="grip"></div>
+    </div>
+    <div class="wire"></div>
+    <div class="burst">
+      <span style="height:5px"></span>
+      <span style="height:14px"></span>
+      <span style="height:20px"></span>
+      <span style="height:8px"></span>
+      <span style="height:22px"></span>
+      <span style="height:10px"></span>
+      <span style="height:18px"></span>
+      <span style="height:6px"></span>
+      <span style="height:14px"></span>
+      <span style="height:4px"></span>
+    </div>
+  </div>
+
+  <div class="wire"></div>
+
+  <!-- ══ PEDAL 2 : AUTH ══ -->
+  <div class="pedal pedal-auth">
+    <div class="knob-row">
+      <div class="led" id="led1"></div>
+      <div class="led" id="led2"></div>
+      <div class="knob"></div>
+      <div class="knob"></div>
+    </div>
+    <div class="auth-body">
+      <div class="field">
+        <label>用戶名稱</label>
+        <input id="username" type="text" placeholder="username"
+          autocomplete="username"
+          oninput="toggleLed('led1',this.value)">
+      </div>
+      <div class="field">
+        <label>密碼</label>
+        <input id="password" type="password" placeholder="••••••••"
+          autocomplete="current-password"
+          oninput="toggleLed('led2',this.value)">
+      </div>
+      <div class="err-strip" id="errMsg"></div>
+    </div>
+    <div class="grip"></div>
+  </div>
+
+  <div class="wire"></div>
+  <div class="burst">
+    <span style="height:8px"></span>
+    <span style="height:18px"></span>
+    <span style="height:11px"></span>
+    <span style="height:22px"></span>
+    <span style="height:5px"></span>
+    <span style="height:20px"></span>
+    <span style="height:14px"></span>
+    <span style="height:9px"></span>
+    <span style="height:4px"></span>
+    <span style="height:16px"></span>
+  </div>
+  <div class="wire"></div>
+
+  <!-- ══ PEDAL 3 : OUTPUT ══ -->
+  <div class="pedal pedal-out">
+    <div class="knob-row">
+      <div class="knob"></div>
+      <div class="knob"></div>
+    </div>
+    <div class="out-body">
+      <button class="btn-engage" id="loginBtn" onclick="doLogin()">
+        <svg id="lockIcon" width="28" height="28" viewBox="0 0 24 24"
+          fill="none" stroke="white" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          <circle cx="12" cy="16.5" r="1.2" fill="white" stroke="none"/>
+        </svg>
+        <div class="spinner" id="spinner"></div>
+      </button>
+    </div>
+    <div class="grip"></div>
+  </div>
+
+  <div class="wire"></div>
+  <div class="sig-dot"></div>
+
+</div>
+
+<script>
+const SB_URL = 'https://xeynvdjpgkuizjsxnmuw.supabase.co';
+const SB_KEY = 'sb_publishable_DEupLUfp0EOPI-sGRmeQGQ_Mj8zlXss';
+
+if (sessionStorage.getItem('wms_user')) location.replace('./index.html');
+
+function toggleLed(id, val) {
+  document.getElementById(id).classList.toggle('on', val.length > 0);
+}
+
+async function doLogin() {
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+  const btn  = document.getElementById('loginBtn');
+  const lock = document.getElementById('lockIcon');
+  const spin = document.getElementById('spinner');
+  const err  = document.getElementById('errMsg');
+  err.style.display = 'none';
+
+  if (!username || !password) { showErr('請填寫用戶名稱和密碼'); return; }
+
+  btn.disabled       = true;
+  lock.style.display = 'none';
+  spin.style.display = 'block';
+
+  try {
+    const res = await fetch(
+      `${SB_URL}/rest/v1/staff_users?username=eq.${encodeURIComponent(username)}&password=eq.${encodeURIComponent(password)}&select=username,role`,
+      { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` } }
+    );
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) { showErr('用戶名稱或密碼錯誤'); return; }
+    sessionStorage.setItem('wms_user', JSON.stringify(data[0]));
+    location.replace('./index.html');
+  } catch(e) {
+    showErr('連線失敗：' + e.message);
+  } finally {
+    btn.disabled       = false;
+    lock.style.display = 'block';
+    spin.style.display = 'none';
+  }
+}
+
+function showErr(msg) {
+  const el = document.getElementById('errMsg');
+  el.textContent   = msg;
+  el.style.display = 'block';
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+</script>
+</body>
+</html>
