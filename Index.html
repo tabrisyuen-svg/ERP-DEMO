@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>倉庫管理系統</title>
+  <link rel="stylesheet" href="./config/theme.css">
+  <script src="./db.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family    : var(--ff-ui);
+      background     : var(--frame-bg);
+      color          : #e0e0e0;
+      height         : 100vh;
+      display        : flex;
+      flex-direction : column;
+      overflow       : hidden;
+    }
+
+    /* ── Header ── */
+    #header {
+      background    : var(--header-bg);
+      border-bottom : 1px solid var(--header-border);
+      padding       : 0 16px;
+      display       : flex;
+      align-items   : center;
+      height        : 44px;
+      flex-shrink   : 0;
+      z-index       : 100;
+    }
+    #logo {
+      font-size   : 14px;
+      font-weight : 700;
+      color       : #fff;
+      display     : flex;
+      align-items : center;
+      gap         : 8px;
+      white-space : nowrap;
+    }
+
+    /* ── Tabbar (desktop) ── */
+    #tabbar {
+      background     : var(--header-bg);
+      border-bottom  : 2px solid var(--header-border);
+      display        : flex;
+      align-items    : stretch;
+      padding        : 0 8px;
+      flex-shrink    : 0;
+      gap            : 2px;
+      overflow-x     : auto;
+      scrollbar-width: none;
+    }
+    #tabbar::-webkit-scrollbar { display: none; }
+
+    .grp-btn {
+      display       : flex;
+      align-items   : center;
+      gap           : 5px;
+      padding       : 0 14px;
+      height        : 40px;
+      font-size     : var(--fs-base);
+      color         : var(--nav-color);
+      cursor        : pointer;
+      border        : none;
+      background    : none;
+      border-bottom : 2px solid transparent;
+      margin-bottom : -2px;
+      white-space   : nowrap;
+      user-select   : none;
+      transition    : color .15s, border-color .15s, background .15s;
+    }
+    .grp-btn:hover         { color: var(--nav-hover); background: rgba(255,255,255,.04); }
+    .grp-btn.open          { background: rgba(255,255,255,.04); color: var(--nav-hover); }
+    .grp-btn.active-parent {
+      color              : #fff;
+      border-bottom-color: var(--active-blue);
+      background         : rgba(74,143,232,.1);
+    }
+    .grp-chevron {
+      font-size      : var(--fs-xs);
+      opacity        : .5;
+      pointer-events : none;
+      transition     : transform .2s;
+    }
+    .grp-btn.open .grp-chevron { transform: rotate(180deg); opacity: 1; }
+
+    .grp-badge {
+      background      : var(--badge-bg);
+      color           : var(--badge-color);
+      font-size       : var(--fs-xs);
+      font-weight     : 700;
+      min-width       : 15px;
+      height          : 15px;
+      border-radius   : 8px;
+      display         : none;
+      align-items     : center;
+      justify-content : center;
+      padding         : 0 4px;
+      line-height     : 1;
+      pointer-events  : none;
+    }
+    .grp-badge.show { display: flex; }
+
+    /* ── Dropdowns ── */
+    .grp-dropdown {
+      position      : fixed;
+      background    : var(--dd-bg);
+      border        : 1px solid var(--dd-border);
+      border-radius : 10px;
+      min-width     : 220px;
+      z-index       : 9999;
+      box-shadow    : 0 8px 32px rgba(0,0,0,.55);
+      padding       : 6px 0;
+      display       : none;
+    }
+    .grp-dropdown.open { display: block; }
+
+    .grp-dd-header {
+      font-size      : var(--fs-xs);
+      color          : var(--section-color);
+      letter-spacing : .8px;
+      text-transform : uppercase;
+      padding        : 6px 14px 4px;
+      pointer-events : none;
+    }
+    .grp-dd-divider { border: none; border-top: 1px solid var(--header-border); margin: 4px 0; }
+
+    .grp-dd-item {
+      display    : flex;
+      align-items: center;
+      gap        : 10px;
+      padding    : 9px 14px;
+      cursor     : pointer;
+      border     : none;
+      background : none;
+      width      : 100%;
+      text-align : left;
+      color      : var(--item-color);
+      font-size  : var(--fs-base);
+      transition : background .12s;
+    }
+    .grp-dd-item:hover  { background: rgba(74,143,232,.15); color: #fff; }
+    .grp-dd-item.active { background: rgba(74,143,232,.2);  color: var(--active-blue); font-weight: 600; }
+
+    .dd-icon  { font-size: 14px; width: 20px; text-align: center; pointer-events: none; }
+    .dd-label { flex: 1; pointer-events: none; }
+    .dd-key {
+      font-size     : var(--fs-xs);
+      color         : var(--section-color);
+      font-family   : monospace;
+      background    : var(--key-bg);
+      padding       : 1px 5px;
+      border-radius : 4px;
+      pointer-events: none;
+    }
+
+    .dd-badge {
+      background      : var(--badge-bg);
+      color           : var(--badge-color);
+      font-size       : var(--fs-xs);
+      font-weight     : 700;
+      min-width       : 15px;
+      height          : 15px;
+      border-radius   : 8px;
+      display         : none;
+      align-items     : center;
+      justify-content : center;
+      padding         : 0 4px;
+      line-height     : 1;
+      pointer-events  : none;
+    }
+    .dd-badge.show { display: flex; }
+
+    /* ── Frames ── */
+    #frame-container { flex: 1; position: relative; overflow: hidden; background: var(--frame-bg); }
+    .iframe-box { position: absolute; inset: 0; display: none; }
+    .iframe-box.active { display: block; }
+    .iframe-box iframe { width: 100%; height: 100%; border: none; background: var(--frame-bg); }
+
+    /* ── Version ── */
+    #version {
+      position      : fixed;
+      bottom        : 6px;
+      right         : 10px;
+      font-size     : var(--fs-xs);
+      color         : #2a3248;
+      pointer-events: none;
+      user-select   : none;
+      z-index       : 50;
+    }
+
+    /* ── Notification Bell ── */
+    #notif-btn {
+      position        : relative;
+      width           : 34px;
+      height          : 34px;
+      display         : flex;
+      align-items     : center;
+      justify-content : center;
+      cursor          : pointer;
+      border-radius   : 8px;
+      font-size       : 16px;
+      transition      : background .15s;
+      user-select     : none;
+    }
+    #notif-btn:hover { background: rgba(255,255,255,.08); }
+    #notif-dot {
+      position        : absolute;
+      top             : 3px;
+      right           : 3px;
+      background      : var(--badge-bg);
+      color           : var(--badge-color);
+      font-size       : var(--fs-xs);
+      font-weight     : 700;
+      min-width       : 15px;
+      height          : 15px;
+      border-radius   : 8px;
+      display         : none;
+      align-items     : center;
+      justify-content : center;
+      padding         : 0 3px;
+      pointer-events  : none;
+    }
+    #notif-dot.show { display: flex; }
+
+    /* ── Notification Panel ── */
+    #notif-panel {
+      position      : fixed;
+      top           : 48px;
+      right         : 10px;
+      width         : 300px;
+      background    : var(--dd-bg);
+      border        : 1px solid var(--dd-border);
+      border-radius : 12px;
+      box-shadow    : 0 8px 32px rgba(0,0,0,.55);
+      z-index       : 9999;
+      display       : none;
+      overflow      : hidden;
+    }
+    #notif-panel.open { display: block; }
+    .np-header {
+      padding         : 11px 14px;
+      border-bottom   : 1px solid var(--dd-border);
+      display         : flex;
+      align-items     : center;
+      justify-content : space-between;
+    }
+    .np-header-title { color: #f1f5f9; font-size: var(--fs-md); font-weight: 600; }
+    .np-read-all     { font-size: var(--fs-sm); color: var(--active-blue); background: none; border: none; cursor: pointer; }
+    .np-section {
+      font-size      : var(--fs-xs);
+      color          : var(--section-color);
+      letter-spacing : .8px;
+      text-transform : uppercase;
+      padding        : 10px 14px 4px;
+    }
+    .np-item {
+      display       : flex;
+      align-items   : flex-start;
+      gap           : 10px;
+      padding       : 9px 14px;
+      cursor        : pointer;
+      border-bottom : 1px solid rgba(255,255,255,.04);
+      transition    : background .12s;
+    }
+    .np-item:hover { background: rgba(74,143,232,.1); }
+    .np-dot        { width: 7px; height: 7px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; }
+    .np-dot.red    { background: var(--np-dot-red); }
+    .np-dot.yellow { background: var(--np-dot-yellow); }
+    .np-body  { flex: 1; }
+    .np-title { color: var(--np-title); font-size: var(--fs-base); line-height: 1.4; }
+    .np-time  { color: var(--np-time); font-size: 10px; margin-top: 2px; }
+    .np-empty { padding: 28px 14px; text-align: center; color: var(--section-color); font-size: var(--fs-base); }
+    .np-footer { padding: 9px 14px; border-top: 1px solid var(--dd-border); text-align: center; }
+    .np-footer button { color: var(--active-blue); background: none; border: none; font-size: var(--fs-base); cursor: pointer; }
+
+    /* ═══════════════════════════════════════════
+       MOBILE : BOTTOM NAV
+       ═══════════════════════════════════════════ */
+    #bottom-nav {
+      display                   : none;
+      background                : var(--header-bg);
+      border-top                : 1px solid var(--header-border);
+      flex-shrink               : 0;
+      overflow-x                : auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width           : none;
+      padding-bottom            : env(safe-area-inset-bottom);
+    }
+    #bottom-nav::-webkit-scrollbar { display: none; }
+
+    .bnav-inner {
+      display   : flex;
+      min-width : max-content;
+      height    : 56px;
+    }
+
+    .bnav-btn {
+      display                     : flex;
+      flex-direction              : column;
+      align-items                 : center;
+      justify-content             : center;
+      gap                         : 2px;
+      min-width                   : 64px;
+      padding                     : 0 10px;
+      border                      : none;
+      background                  : none;
+      cursor                      : pointer;
+      position                    : relative;
+      color                       : var(--nav-color);
+      transition                  : background .15s, color .15s;
+      -webkit-tap-highlight-color : transparent;
+    }
+    .bnav-btn:active      { background: rgba(255,255,255,.06); }
+    .bnav-btn.active      { color: var(--nav-active); }
+    .bnav-btn.active .bnav-icon { transform: scale(1.15); }
+
+    .bnav-icon  { font-size: 18px; line-height: 1; transition: transform .15s; }
+    .bnav-label { font-size: 10px; font-weight: 500; white-space: nowrap; }
+
+    .bnav-badge {
+      position        : absolute;
+      top             : 6px;
+      right           : 8px;
+      background      : var(--badge-bg);
+      color           : var(--badge-color);
+      font-size       : var(--fs-xs);
+      font-weight     : 700;
+      min-width       : 14px;
+      height          : 14px;
+      border-radius   : 7px;
+      display         : none;
+      align-items     : center;
+      justify-content : center;
+      padding         : 0 3px;
+      line-height     : 1;
+    }
+    .bnav-badge.show { display: flex; }
+
+    /* ── Bottom Sheet ── */
+    #sheet-backdrop {
+      display    : none;
+      position   : fixed;
+      inset      : 0;
+      background : rgba(0,0,0,.55);
+      z-index    : 200;
+    }
+    #sheet-backdrop.open { display: block; }
+
+    #bottom-sheet {
+      position      : fixed;
+      bottom        : 0;
+      left          : 0;
+      right         : 0;
+      background    : var(--dd-bg);
+      border-top    : 1px solid var(--dd-border);
+      border-radius : 16px 16px 0 0;
+      z-index       : 201;
+      max-height    : 72vh;
+      overflow-y    : auto;
+      -webkit-overflow-scrolling: touch;
+      transform     : translateY(100%);
+      transition    : transform .3s cubic-bezier(.32,.72,0,1);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    #bottom-sheet.open { transform: translateY(0); }
+
+    .sheet-handle {
+      display         : flex;
+      justify-content : center;
+      padding         : 10px 0 6px;
+      cursor          : pointer;
+    }
+    .sheet-handle::after {
+      content       : '';
+      width         : 36px;
+      height        : 4px;
+      background    : var(--border);
+      border-radius : 2px;
+    }
+
+    .sheet-title {
+      font-size     : var(--fs-md);
+      font-weight   : 600;
+      color         : var(--nav-hover);
+      padding       : 2px 16px 10px;
+      border-bottom : 1px solid var(--dd-border);
+    }
+
+    #sheet-items { padding: 6px 0; }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      #tabbar       { display: none; }
+      .grp-dropdown { display: none !important; }
+      #bottom-nav   { display: block; }
+      #userBadge    { display: none; }
+      #version      { display: none; }
+
+      #notif-panel {
+        left  : 8px;
+        right : 8px;
+        width : auto;
+        top   : 50px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<div id="header">
+  <div id="logo">📦 Hape System v2.1.23</div>
+  <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+    <div id="notif-btn" onclick="toggleNotif(event)" title="通知">
+      🔔<span id="notif-dot"></span>
+    </div>
+    <span id="userBadge" style="color:var(--text-muted);font-size:.8rem"></span>
+    <button onclick="logout()"
+      style="padding:4px 12px;background:#334155;color:var(--text-muted);border:1px solid #475569;
+             border-radius:6px;cursor:pointer;font-size:.8rem">登出</button>
+  </div>
+</div>
+
+<!-- ── Tabbar (desktop only) ── -->
+<div id="tabbar">
+  <button class="grp-btn" data-group="warehouse">
+    📦 倉庫<span class="grp-badge" id="grp-badge-warehouse"></span><span class="grp-chevron">▾</span>
+  </button>
+  <button class="grp-btn" data-group="logistics">
+    🚢 物流<span class="grp-badge" id="grp-badge-logistics"></span><span class="grp-chevron">▾</span>
+  </button>
+  <button class="grp-btn" data-group="sales" id="grp-sales">
+    📊 銷售<span class="grp-badge" id="grp-badge-sales"></span><span class="grp-chevron">▾</span>
+  </button>
+  <button class="grp-btn" data-group="doc" id="grp-doc">
+    🧾 開單<span class="grp-badge" id="grp-badge-doc"></span><span class="grp-chevron">▾</span>
+  </button>
+  <button class="grp-btn" data-group="shop" id="grp-shop">
+    🛒 網店<span class="grp-badge" id="grp-badge-shop"></span><span class="grp-chevron">▾</span>
+  </button>
+  <button class="grp-btn" data-group="store" id="grp-store">
+    🏪 門市<span class="grp-badge" id="grp-badge-store"></span><span class="grp-chevron">▾</span>
+  </button>
+  <button class="grp-btn" data-group="report" id="grp-report">
+    📋 報告<span class="grp-badge" id="grp-badge-report"></span><span class="grp-chevron">▾</span>
+  </button>
+  <button class="grp-btn" data-group="task">
+    🔔 任務<span class="grp-badge" id="grp-badge-task"></span><span class="grp-chevron">▾</span>
+  </button>
+</div>
+
+<!-- ── Dropdowns ── -->
+<div class="grp-dropdown" id="dd-warehouse">
+  <div class="grp-dd-header">倉庫管理</div>
+  <button class="grp-dd-item" data-tab="search"><span class="dd-icon">🔍</span><span class="dd-label">查貨</span></button>
+  <button class="grp-dd-item" data-tab="warehouse-ops"><span class="dd-icon">📝</span><span class="dd-label">存庫調整 / 盤點</span></button>
+  <button class="grp-dd-item" data-tab="new-ops"><span class="dd-icon">🆕</span><span class="dd-label">新版倉庫操作</span></button>
+  <button class="grp-dd-item" data-tab="WMS"><span class="dd-icon">📝</span><span class="dd-label">全港貨存總覽</span></button>
+  <button class="grp-dd-item" data-tab="DeliveryNote"><span class="dd-icon">📤</span><span class="dd-label">出庫單</span></button>
+  <button class="grp-dd-item" data-tab="DeliveryNoteManagement"><span class="dd-icon">📋</span><span class="dd-label">出庫單管理</span></button>
+</div>
+
+<div class="grp-dropdown" id="dd-logistics">
+  <div class="grp-dd-header">物流管理</div>
+  <button class="grp-dd-item" data-tab="requisition"><span class="dd-icon">🛒</span><span class="dd-label">客戶下單</span></button>
+  <button class="grp-dd-item" data-tab="incoming">
+    <span class="dd-icon">📦</span><span class="dd-label">跨境貨物</span>
+    <span class="dd-badge" id="badge-incoming"></span>
+  </button>
+</div>
+
+<div class="grp-dropdown" id="dd-sales">
+  <div class="grp-dd-header">銷售</div>
+  <button class="grp-dd-item" data-tab="products"><span class="dd-icon">📊</span><span class="dd-label">產品總覽</span></button>
+  <button class="grp-dd-item" data-tab="customers"><span class="dd-icon">👤</span><span class="dd-label">客戶資料</span></button>
+  <button class="grp-dd-item" data-tab="customer-hub"><span class="dd-icon">📋</span><span class="dd-label">客戶活動記錄</span></button>
+  <button class="grp-dd-item" data-tab="catalog-manager"><span class="dd-icon">📄</span><span class="dd-label">產品目錄</span></button>
+  <button class="grp-dd-item" data-tab="price-tag"><span class="dd-icon">🏷️</span><span class="dd-label">價錢牌生成器</span></button>
+</div>
+
+<div class="grp-dropdown" id="dd-doc">
+  <div class="grp-dd-header">選擇單據類型</div>
+  <button class="grp-dd-item" data-tab="Quotation"><span class="dd-icon">📋</span><span class="dd-label">Quotation</span><span class="dd-key">QT</span></button>
+  <button class="grp-dd-item" data-tab="Sales-Confirmation"><span class="dd-icon">✅</span><span class="dd-label">Sales Confirmation</span><span class="dd-key">SC</span></button>
+  <button class="grp-dd-item" data-tab="Invoice"><span class="dd-icon">🧾</span><span class="dd-label">Invoice</span><span class="dd-key">IV</span></button>
+  <button class="grp-dd-item" data-tab="Receipt"><span class="dd-icon">🏧</span><span class="dd-label">Receipt</span><span class="dd-key">RC</span></button>
+  <hr class="grp-dd-divider">
+  <button class="grp-dd-item" data-tab="Purchase-Order"><span class="dd-icon">📦</span><span class="dd-label">Purchase Order</span><span class="dd-key">PO</span></button>
+  <button class="grp-dd-item" data-tab="Purchase-Invoice"><span class="dd-icon">📄</span><span class="dd-label">Purchase Invoice</span><span class="dd-key">PI</span></button>
+  <hr class="grp-dd-divider">
+  <button class="grp-dd-item" data-tab="Debit-Note"><span class="dd-icon">📤</span><span class="dd-label">Debit Note</span><span class="dd-key">DN</span></button>
+  <button class="grp-dd-item" data-tab="Credit-Note"><span class="dd-icon">📥</span><span class="dd-label">Credit Note</span><span class="dd-key">CN</span></button>
+  <hr class="grp-dd-divider">
+  <button class="grp-dd-item" data-tab="Document-Overview"><span class="dd-icon">📊</span><span class="dd-label">單據總覽</span></button>
+</div>
+
+<div class="grp-dropdown" id="dd-shop">
+  <div class="grp-dd-header">網店管理</div>
+  <button class="grp-dd-item" data-tab="shop-sync">
+    <span class="dd-icon">🛒</span><span class="dd-label">存庫即時更新</span>
+    <span class="dd-badge" id="badge-lowstock"></span>
+  </button>
+  <button class="grp-dd-item" data-tab="shipping">
+    <span class="dd-icon">📮</span><span class="dd-label">寄單</span>
+    <span class="dd-badge" id="badge-shipping"></span>
+  </button>
+  <button class="grp-dd-item" data-tab="platform-sales"><span class="dd-icon">📈</span><span class="dd-label">平台銷售</span></button>
+</div>
+
+<div class="grp-dropdown" id="dd-store">
+  <div class="grp-dd-header">門市管理</div>
+  <button class="grp-dd-item" data-tab="pickup">
+    <span class="dd-icon">🏪</span><span class="dd-label">到店取</span>
+    <span class="dd-badge" id="badge-pickup"></span>
+  </button>
+  <button class="grp-dd-item" data-tab="store-sales"><span class="dd-icon">📋</span><span class="dd-label">門市銷售記錄</span></button>
+</div>
+
+<div class="grp-dropdown" id="dd-report">
+  <div class="grp-dd-header">報告</div>
+  <button class="grp-dd-item" data-tab="report-monthly"><span class="dd-icon">📊</span><span class="dd-label">月度銷售報告</span></button>
+  <button class="grp-dd-item" data-tab="report-monthly-simple"><span class="dd-icon">📋</span><span class="dd-label">銷售分析</span></button>
+  <button class="grp-dd-item" data-tab="report-adspend"><span class="dd-icon">💰</span><span class="dd-label">廣告費報告</span></button>
+  <button class="grp-dd-item" data-tab="report-edm"><span class="dd-icon">✉️</span><span class="dd-label">EDM Report</span></button>
+</div>
+
+<div class="grp-dropdown" id="dd-task">
+  <div class="grp-dd-header">任務</div>
+  <button class="grp-dd-item" data-tab="taskalert">
+    <span class="dd-icon">🔔</span><span class="dd-label">任務提示</span>
+    <span class="dd-badge" id="badge-taskalert"></span>
+  </button>
+</div>
+
+<!-- ── Notification Panel ── -->
+<div id="notif-panel" onclick="event.stopPropagation()">
+  <div class="np-header">
+    <span class="np-header-title">🔔 通知</span>
+    <button class="np-read-all" onclick="markAllRead()">全部已讀</button>
+  </div>
+  <div id="np-list"><div class="np-empty">載入中…</div></div>
+  <div class="np-footer">
+    <button onclick="closeNotif(); activateTab('taskalert')">查看全部任務 →</button>
+  </div>
+</div>
+
+<!-- ── Frames ── -->
+<div id="frame-container">
+  <!-- 倉庫 -->
+  <div class="iframe-box" data-tab="search"><iframe data-src="./Warehouse/Search.html"></iframe></div>
+  <div class="iframe-box" data-tab="warehouse-ops"><iframe data-src="./Warehouse/warehouse-ops.html"></iframe></div>
+  <div class="iframe-box" data-tab="new-ops"><iframe data-src="./Warehouse/new-ops.html"></iframe></div>
+  <div class="iframe-box" data-tab="WMS"><iframe data-src="./Warehouse/WMS.html"></iframe></div>
+  <div class="iframe-box" data-tab="requisition"><iframe data-src="./Warehouse/Requisition.html"></iframe></div>
+  <div class="iframe-box" data-tab="incoming"><iframe data-src="./Warehouse/Incoming.html"></iframe></div>
+  <div class="iframe-box" data-tab="DeliveryNote"><iframe data-src="./DocumentTemplate/DeliveryNote.html"></iframe></div>
+  <div class="iframe-box" data-tab="DeliveryNoteManagement"><iframe data-src="./Warehouse/DeliveryNoteManagement.html"></iframe></div>
+  <!-- 銷售 -->
+  <div class="iframe-box" data-tab="products"><iframe data-src="./Sale/ProductMaster.html"></iframe></div>
+  <div class="iframe-box" data-tab="customers"><iframe data-src="./Sale/CustomerMaster.html"></iframe></div>
+  <div class="iframe-box" data-tab="customer-hub"><iframe data-src="./Sale/CustomerHub.html"></iframe></div>
+  <div class="iframe-box" data-tab="catalog-manager"><iframe data-src="./catalog/catalog-manager.html"></iframe></div>
+  <div class="iframe-box" data-tab="price-tag"><iframe data-src="./Sale/PriceTag.html"></iframe></div>
+  <!-- 開單 -->
+  <div class="iframe-box" data-tab="Quotation"><iframe data-src="./DocumentTemplate/Quotation.html"></iframe></div>
+  <div class="iframe-box" data-tab="Sales-Confirmation"><iframe data-src="./DocumentTemplate/SalesConfirmation.html"></iframe></div>
+  <div class="iframe-box" data-tab="Invoice"><iframe data-src="./DocumentTemplate/Invoice.html"></iframe></div>
+  <div class="iframe-box" data-tab="Receipt"><iframe data-src="./DocumentTemplate/Receipt.html"></iframe></div>
+  <div class="iframe-box" data-tab="Purchase-Order"><iframe data-src="./DocumentTemplate/PurchaseOrder.html"></iframe></div>
+  <div class="iframe-box" data-tab="Purchase-Invoice"><iframe data-src="./DocumentTemplate/PurchaseInvoice.html"></iframe></div>
+  <div class="iframe-box" data-tab="Debit-Note"><iframe data-src="./Sale/debit-note.html"></iframe></div>
+  <div class="iframe-box" data-tab="Credit-Note"><iframe data-src="./Sale/credit-note.html"></iframe></div>
+  <div class="iframe-box" data-tab="Document-Overview"><iframe data-src="./DocumentTemplate/DocumentOverview.html"></iframe></div>
+  <!-- 網店 -->
+  <div class="iframe-box" data-tab="shop-sync"><iframe data-src="./online/shop-sync.html"></iframe></div>
+  <div class="iframe-box" data-tab="shipping"><iframe data-src="./online/shipping.html"></iframe></div>
+  <div class="iframe-box" data-tab="platform-sales"><iframe data-src="./online/PlatformSales.html"></iframe></div>
+  <!-- 門市 -->
+  <div class="iframe-box" data-tab="pickup"><iframe data-src="./online/pickup.html"></iframe></div>
+  <div class="iframe-box" data-tab="store-sales"><iframe data-src="./online/store-sales.html"></iframe></div>
+  <!-- 報告 -->
+  <div class="iframe-box" data-tab="report-monthly"><iframe data-src="./report/monthly-report.html"></iframe></div>
+  <div class="iframe-box" data-tab="report-adspend"><iframe data-src="./report/ad-spend.html"></iframe></div>
+  <div class="iframe-box" data-tab="report-edm"><iframe data-src="./report/edm-report.html"></iframe></div>
+  <div class="iframe-box" data-tab="report-monthly-simple"><iframe data-src="./report/sales-report.html"></iframe></div>
+  <!-- 任務 -->
+  <div class="iframe-box" data-tab="taskalert"><iframe data-src="./TaskAlert.html"></iframe></div>
+</div>
+
+<!-- ── Bottom Nav (mobile only) ── -->
+<nav id="bottom-nav">
+  <div class="bnav-inner">
+    <button class="bnav-btn" data-group="warehouse">
+      <span class="bnav-icon">📦</span><span class="bnav-label">倉庫</span>
+      <span class="bnav-badge" id="bnav-badge-warehouse"></span>
+    </button>
+    <button class="bnav-btn" data-group="logistics">
+      <span class="bnav-icon">🚢</span><span class="bnav-label">物流</span>
+      <span class="bnav-badge" id="bnav-badge-logistics"></span>
+    </button>
+    <button class="bnav-btn" data-group="sales" id="bnav-sales">
+      <span class="bnav-icon">📊</span><span class="bnav-label">銷售</span>
+      <span class="bnav-badge" id="bnav-badge-sales"></span>
+    </button>
+    <button class="bnav-btn" data-group="doc" id="bnav-doc">
+      <span class="bnav-icon">🧾</span><span class="bnav-label">開單</span>
+      <span class="bnav-badge" id="bnav-badge-doc"></span>
+    </button>
+    <button class="bnav-btn" data-group="shop" id="bnav-shop">
+      <span class="bnav-icon">🛒</span><span class="bnav-label">網店</span>
+      <span class="bnav-badge" id="bnav-badge-shop"></span>
+    </button>
+    <button class="bnav-btn" data-group="store" id="bnav-store">
+      <span class="bnav-icon">🏪</span><span class="bnav-label">門市</span>
+      <span class="bnav-badge" id="bnav-badge-store"></span>
+    </button>
+    <button class="bnav-btn" data-group="report" id="bnav-report">
+      <span class="bnav-icon">📋</span><span class="bnav-label">報告</span>
+      <span class="bnav-badge" id="bnav-badge-report"></span>
+    </button>
+    <button class="bnav-btn" data-group="task">
+      <span class="bnav-icon">🔔</span><span class="bnav-label">任務</span>
+      <span class="bnav-badge" id="bnav-badge-task"></span>
+    </button>
+  </div>
+</nav>
+
+<!-- ── Sheet Backdrop ── -->
+<div id="sheet-backdrop"></div>
+
+<!-- ── Bottom Sheet ── -->
+<div id="bottom-sheet" onclick="event.stopPropagation()">
+  <div class="sheet-handle" onclick="closeBottomSheet()"></div>
+  <div class="sheet-title" id="sheet-title-text"></div>
+  <div id="sheet-items"></div>
+</div>
+
+<div id="version">v3.0</div>
+
+<script>
+  // ── Session Guard ──
+  const _sess = sessionStorage.getItem('wms_user');
+  if (!_sess) location.replace('./login.html');
+  const currentUser = _sess ? JSON.parse(_sess) : {};
+  const isAdmin = currentUser.role === 'admin';
+  const isDemo  = currentUser.role === 'demo';
+
+  document.getElementById('userBadge').textContent = currentUser.username || '';
+
+  // ── Role UI (desktop tabbar + mobile bottom nav) ──
+  if (isDemo) {
+    ['grp-report','bnav-report'].forEach(id => {
+      const el = document.getElementById(id); if (el) el.style.display = 'none';
+    });
+  } else if (!isAdmin) {
+    ['grp-sales','grp-doc','grp-shop','grp-store','grp-report'].forEach(id => {
+      const el = document.getElementById(id); if (el) el.style.display = 'none';
+    });
+    ['bnav-sales','bnav-doc','bnav-shop','bnav-store','bnav-report'].forEach(id => {
+      const el = document.getElementById(id); if (el) el.style.display = 'none';
+    });
+  }
+
+  // ── Supabase ──
+  const SB_URL     = 'https://xeynvdjpgkuizjsxnmuw.supabase.co';
+  const SB_KEY     = 'sb_publishable_DEupLUfp0EOPI-sGRmeQGQ_Mj8zlXss';
+  const SB_HEADERS = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` };
+
+  // ── Config ──
+  const GROUP_TABS = {
+    warehouse: ['search','warehouse-ops','new-ops','WMS','DeliveryNote','DeliveryNoteManagement'],
+    logistics: ['requisition','incoming'],
+    sales:     ['products','customers','customer-hub','catalog-manager','price-tag'],
+    doc:       ['Quotation','Sales-Confirmation','Invoice','Receipt','Debit-Note','Credit-Note','Document-Overview','Purchase-Order','Purchase-Invoice'],
+    shop:      ['shop-sync','shipping','platform-sales'],
+    store:     ['pickup','store-sales'],
+    report:    ['report-monthly','report-monthly-simple','report-adspend','report-edm'],
+    task:      ['taskalert']
+  };
+
+  const TAB_GROUP = {};
+  for (const [g, tabs] of Object.entries(GROUP_TABS)) tabs.forEach(t => TAB_GROUP[t] = g);
+
+  const BADGE_TAB = {
+    incoming : 'incoming',
+    lowstock : 'shop-sync',
+    pickup   : 'pickup',
+    shipping : 'shipping',
+    taskalert: 'taskalert'
+  };
+
+  const badgeCounts = {};
+  const iframeBoxes = document.querySelectorAll('.iframe-box');
+
+  // ── Activate Tab ──
+  function activateTab(key) {
+    const group = TAB_GROUP[key];
+
+    // Desktop tabbar active
+    document.querySelectorAll('.grp-btn').forEach(btn => {
+      btn.classList.toggle('active-parent', btn.dataset.group === group);
+    });
+
+    // Mobile bottom nav active
+    document.querySelectorAll('.bnav-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.group === group);
+    });
+
+    // Dropdown item active
+    document.querySelectorAll('.grp-dd-item').forEach(it => {
+      it.classList.toggle('active', it.dataset.tab === key);
+    });
+
+    // Frames
+    iframeBoxes.forEach(b => {
+      const on = b.dataset.tab === key;
+      b.classList.toggle('active', on);
+      if (on) {
+        const iframe = b.querySelector('iframe');
+        if (iframe && !iframe.src && iframe.dataset.src) iframe.src = iframe.dataset.src;
+      }
+    });
+
+    closeAllDD();
+    localStorage.setItem('wms_activeTab', key);
+  }
+
+  // ── Desktop Dropdown ──
+  let openGroup = null;
+
+  function openGroupDD(groupId) {
+    closeAllDD();
+    const btn = document.querySelector(`.grp-btn[data-group="${groupId}"]`);
+    const dd  = document.getElementById(`dd-${groupId}`);
+    if (!btn || !dd) return;
+    const r = btn.getBoundingClientRect();
+    dd.style.top  = r.bottom + 4 + 'px';
+    dd.style.left = r.left + 'px';
+    dd.classList.add('open');
+    btn.classList.add('open');
+    openGroup = groupId;
+  }
+
+  function closeAllDD() {
+    document.querySelectorAll('.grp-dropdown').forEach(d => d.classList.remove('open'));
+    document.querySelectorAll('.grp-btn').forEach(b => b.classList.remove('open'));
+    openGroup = null;
+  }
+
+  document.querySelectorAll('.grp-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      closeNotif();
+      const g = btn.dataset.group;
+      openGroup === g ? closeAllDD() : openGroupDD(g);
+    });
+  });
+
+  document.querySelectorAll('.grp-dd-item').forEach(item => {
+    item.addEventListener('click', e => {
+      e.stopPropagation();
+      activateTab(item.dataset.tab);
+    });
+  });
+
+  document.addEventListener('click', () => { closeAllDD(); closeNotif(); closeBottomSheet(); });
+
+  // ── Mobile Bottom Nav ──
+  document.querySelectorAll('.bnav-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      closeNotif();
+      openBottomSheet(btn.dataset.group);
+    });
+  });
+
+  function openBottomSheet(groupId) {
+    const dd = document.getElementById(`dd-${groupId}`);
+    if (!dd) return;
+
+    // Title from dropdown header
+    const headerEl = dd.querySelector('.grp-dd-header');
+    document.getElementById('sheet-title-text').textContent = headerEl ? headerEl.textContent : '';
+
+    // Clone items
+    const sheetItems = document.getElementById('sheet-items');
+    sheetItems.innerHTML = '';
+    dd.querySelectorAll('.grp-dd-item, .grp-dd-divider').forEach(el => {
+      const clone = el.cloneNode(true);
+      if (el.classList.contains('grp-dd-item')) {
+        const tab = el.dataset.tab;
+        clone.addEventListener('click', () => { activateTab(tab); closeBottomSheet(); });
+      }
+      sheetItems.appendChild(clone);
+    });
+
+    document.getElementById('sheet-backdrop').classList.add('open');
+    document.getElementById('bottom-sheet').classList.add('open');
+  }
+
+  function closeBottomSheet() {
+    document.getElementById('sheet-backdrop').classList.remove('open');
+    document.getElementById('bottom-sheet').classList.remove('open');
+  }
+
+  document.getElementById('sheet-backdrop').addEventListener('click', closeBottomSheet);
+
+  // ── Badge System ──
+  function setBadge(key, count) {
+    badgeCounts[key] = count;
+    const itemEl = document.getElementById(`badge-${key}`);
+    if (itemEl) {
+      itemEl.textContent = count > 9 ? '9+' : String(count);
+      itemEl.classList.toggle('show', count > 0);
+    }
+    const tab   = BADGE_TAB[key] || key;
+    const group = TAB_GROUP[tab];
+    if (group) recalcGroupBadge(group);
+  }
+
+  function recalcGroupBadge(groupId) {
+    const tabs = GROUP_TABS[groupId] || [];
+    let total  = 0;
+    for (const [bKey, tKey] of Object.entries(BADGE_TAB)) {
+      if (tabs.includes(tKey)) total += badgeCounts[bKey] || 0;
+    }
+    // Desktop
+    const el = document.getElementById(`grp-badge-${groupId}`);
+    if (el) { el.textContent = total > 9 ? '9+' : String(total); el.classList.toggle('show', total > 0); }
+    // Mobile
+    const bEl = document.getElementById(`bnav-badge-${groupId}`);
+    if (bEl) { bEl.textContent = total > 9 ? '9+' : String(total); bEl.classList.toggle('show', total > 0); }
+  }
+
+  // ── postMessage ──
+  window.addEventListener('message', e => {
+    if (e.data?.type === 'badge') setBadge(e.data.key, e.data.count);
+    if (e.data?.type === 'openDoc') {
+      activateTab(e.data.dtype);
+      setTimeout(() => {
+        const iframe = document.querySelector(`.iframe-box[data-tab="${e.data.dtype}"] iframe`);
+        iframe?.contentWindow?.postMessage({ type: 'loadDoc', id: e.data.id }, '*');
+      }, 400);
+    }
+    if (e.data?.type === 'openTab') activateTab(e.data.tab);
+  });
+
+  // ── Init ──
+  activateTab(localStorage.getItem('wms_activeTab') || 'search');
+
+  function logout() {
+    sessionStorage.removeItem('wms_user');
+    location.replace('./login.html');
+  }
+
+  // ── Notification Bell ──
+  let notifOpen = false;
+
+  function toggleNotif(e) {
+    e.stopPropagation();
+    closeAllDD(); closeBottomSheet();
+    notifOpen = !notifOpen;
+    document.getElementById('notif-panel').classList.toggle('open', notifOpen);
+    if (notifOpen) loadNotifications();
+  }
+
+  function closeNotif() {
+    notifOpen = false;
+    document.getElementById('notif-panel').classList.remove('open');
+  }
+
+  async function loadNotifications() {
+    const list = document.getElementById('np-list');
+    list.innerHTML = '<div class="np-empty">載入中…</div>';
+    try {
+      const [r1, r2] = await Promise.all([
+        fetch(`${SB_URL}/rest/v1/daily_tasks?status=eq.pending&order=created_at.desc&limit=5`,  { headers: SB_HEADERS }),
+        fetch(`${SB_URL}/rest/v1/projects?status=neq.done&order=created_at.desc&limit=5`,        { headers: SB_HEADERS })
+      ]);
+      const daily    = await r1.json();
+      const projects = await r2.json();
+      renderNotifications(Array.isArray(daily) ? daily : [], Array.isArray(projects) ? projects : []);
+    } catch { list.innerHTML = '<div class="np-empty">載入失敗</div>'; }
+  }
+
+  function renderNotifications(daily, projects) {
+    let html = '';
+    if (daily.length) {
+      html += `<div class="np-section">🔴 今日待辦</div>`;
+      daily.forEach(t => {
+        html += `<div class="np-item" onclick="closeNotif();activateTab('taskalert')">
+          <div class="np-dot red"></div>
+          <div class="np-body">
+            <div class="np-title">${typeLabel(t.type)}${t.ref_id ? ' ' + t.ref_id : ''}</div>
+            <div class="np-time">${timeAgo(t.created_at)}</div>
+          </div></div>`;
+      });
+    }
+    if (projects.length) {
+      html += `<div class="np-section">🟡 進行中項目</div>`;
+      projects.forEach(p => {
+        html += `<div class="np-item" onclick="closeNotif();activateTab('taskalert')">
+          <div class="np-dot yellow"></div>
+          <div class="np-body">
+            <div class="np-title">${p.title}</div>
+            <div class="np-time">${timeAgo(p.created_at)}</div>
+          </div></div>`;
+      });
+    }
+    if (!html) html = '<div class="np-empty">✅ 暫無待辦事項</div>';
+    document.getElementById('np-list').innerHTML = html;
+
+    const total = daily.length + projects.length;
+    const dot   = document.getElementById('notif-dot');
+    dot.textContent = total > 9 ? '9+' : String(total);
+    dot.classList.toggle('show', total > 0);
+    setBadge('taskalert', total);
+  }
+
+  function typeLabel(type) {
+    return { shipping: '📮 待寄出', incoming: '📥 待入庫' }[type] || type;
+  }
+  function timeAgo(ts) {
+    const diff = Math.floor((Date.now() - new Date(ts)) / 60000);
+    if (diff < 1)    return '剛剛';
+    if (diff < 60)   return `${diff} 分鐘前`;
+    if (diff < 1440) return `${Math.floor(diff/60)} 小時前`;
+    return `${Math.floor(diff/1440)} 天前`;
+  }
+  function markAllRead() {
+    document.getElementById('notif-dot').classList.remove('show');
+    setBadge('taskalert', 0);
+    closeNotif();
+  }
+
+  loadNotifications();
+  setInterval(loadNotifications, 60000);
+</script>
+</body>
+</html>
